@@ -49,6 +49,15 @@ jobs:
           rsync -a --exclude '.git' --exclude '.github' --exclude 'README.md' --exclude '.nojekyll' ./ /tmp/site/
           echo "files: $(find /tmp/site -type f | wc -l), version: $(cat /tmp/site/version.txt 2>/dev/null || echo unknown)"
 
+      - name: Check the token (prints status only, never the token)
+        if: steps.token.outputs.set == 'yes'
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          echo "token length: ${#T}"
+          curl -s -H "Authorization: Bearer $T" https://api.cloudflare.com/client/v4/user/tokens/verify | head -c 400; echo
+          curl -s -H "Authorization: Bearer $T" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects" | head -c 600; echo
+
       - name: Create the Pages project if it does not exist
         if: steps.token.outputs.set == 'yes'
         env:
