@@ -281,5 +281,10 @@ const Auth = (() => {
 
   document.addEventListener('visibilitychange', () => { if (!document.hidden) watch(); });
 
-  return { init, refresh, signOut, showLogin, renderUser, me: () => me, accessToken: () => session && session.access_token, isStaff };
+  // v0.81: after an action that writes to Quickbase, read the user's record back at once.
+  async function refreshNow() {
+    if ((await refreshMe(true)) === 'gone') return signOut('gone');
+    const fresh = await loadMe(); if (fresh && me) Object.assign(me, fresh);
+  }
+  return { refreshNow, init, refresh, signOut, showLogin, renderUser, me: () => me, accessToken: () => session && session.access_token, isStaff };
 })();

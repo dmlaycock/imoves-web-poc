@@ -333,11 +333,11 @@ function ageStrip(min, max, cls = '') {
 }
 function ageStripRange(r, cls = '') { if (!r) return ''; const [a, b] = r.split('-').map(Number); return ageStrip(a, b, cls); }
 // "My class" preference: the current site's age filter rebuilt as a browser-side preference
-// The age filter is the user's own (Users fid 569, saved to user_profile_edits as on live).
+// The age filter is the user's own (Users fid 569). v0.81: saved to Quickbase as on legacy.
 function classAge() { const m = Auth.me() || {}; return m.filter_age_min != null ? +m.filter_age_min : null; }
 async function saveClassAge(v) {
   const me = Auth.me() || {}; me.filter_age_min = v === '' || v == null ? null : +v;
-  try { await restWrite('user_profile_edits?on_conflict=user_id', { user_id: uid(), filter_age_min: me.filter_age_min, filter_age_set: true }); } catch (e) { /* best effort */ }
+  try { await qbAction('age-filter', { age: me.filter_age_min }); } catch (e) { /* best effort, as before */ }   // v0.81: to Quickbase, as legacy
 }
 // home/partials/age-selection-modal.blade.php: shown, with no close button, to users flagged
 // force_age_selection (Users fid 567) and on subjects flagged force_age_selection, until an
@@ -711,6 +711,16 @@ async function loadMyLessons() {
   MY.doneAt = new Map();
   try { (await rpc('web_my_completions')).forEach(r => MY.doneAt.set(r.lesson_id, r.last_at)); } catch (e) { /* function not deployed yet: plain "Done" */ }
 }
+// v0.81: a user action that the legacy platform writes to Quickbase goes to the web-qb function,
+// which writes the same fields there (web-poc/functions/web-qb). Throws the message to show.
+async function qbAction(action, data) {
+  const call = () => fetch(`${SUPABASE_URL}/functions/v1/web-qb`, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${Auth.accessToken()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ action, ...data }) });
+  let r = await call();
+  if (r.status === 401 && await Auth.refresh()) r = await call();
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'We could not save that just now. Please try again in a moment.');
+  return j;
+}
 async function restWrite(path, body, method = 'POST') {
   const prefer = 'return=minimal' + (path.includes('on_conflict=') ? ',resolution=merge-duplicates' : '');
   const r = await restFetch(path, { method, headers: { 'Content-Type': 'application/json', Prefer: prefer }, body: body ? JSON.stringify(body) : undefined });
@@ -805,7 +815,8 @@ async function pageProfile() {
     const body = { user_id: uid(), first_name: f.first_name.value.trim(), last_name: f.last_name.value.trim(), phone: f.telephone_number.value.trim(), class_name: f.class_name.value.trim(), roles: [...f.querySelectorAll('#user_roles option:checked')].map(o => o.value) };
     btn.disabled = true;
     try {
-      await restWrite('user_profile_edits?on_conflict=user_id', body);   // upsert
+      const saved = await qbAction('profile', { first_name: body.first_name, last_name: body.last_name, class_name: body.class_name, telephone_number: body.phone, user_roles: body.roles });   // v0.81: to Quickbase, as legacy
+      body.phone = saved.telephone_number;   // as stored: international format, as legacy
       Object.assign(Auth.me(), { first_name: body.first_name, last_name: body.last_name, phone: body.phone, class_name: body.class_name, roles: body.roles });
       renderUserContext(); Auth.renderUser();
       msg.textContent = 'Your details have been updated.'; msg.classList.remove('d-none');
