@@ -164,7 +164,9 @@ const Auth = (() => {
   function showLogin(message = '') {
     document.body.classList.add('signed-out');
     setBg(null);
-    document.getElementById('subjectbar').innerHTML = '';
+    // v0.68: the subject buttons moved into #scrollable-navbar in v0.25.6 and #subjectbar went, so this
+    // line threw and a signed-out visitor was left on "Loading..." with no sign-in form.
+    const bar = document.getElementById('scrollable-navbar'); if (bar) bar.innerHTML = '';
     app.innerHTML = `
       <div class="login-wrap">
         <form class="login-card" id="loginform" novalidate>
