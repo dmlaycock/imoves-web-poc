@@ -1554,6 +1554,12 @@ function docFile(p) {
   const ext = ((f && f.filename) || url.split('?')[0]).match(/\.([a-z0-9]{2,4})$/i);
   return { url, filename: f && f.filename, bytes: f && f.bytes, pages: f && f.pages, type: ext ? ext[1].toUpperCase() : '' };
 }
+// v0.69 (WF-009): Audio and Image parts play from their R2 copy as well (same table, same
+// fallback: a part not yet copied uses its original file).
+function partFile(p) {
+  const f = p.asset_id ? null : Array.isArray(p.lesson_files) ? p.lesson_files[0] : p.lesson_files;
+  return { url: (f && f.url) || p.s3_url || '', type: (f && f.content_type) || '' };
+}
 function docIcon(d) { return { PDF: 'bi-file-earmark-pdf-fill', DOC: 'bi-file-earmark-word-fill', DOCX: 'bi-file-earmark-word-fill', PPT: 'bi-file-earmark-slides-fill', PPTX: 'bi-file-earmark-slides-fill', XLS: 'bi-file-earmark-spreadsheet-fill', XLSX: 'bi-file-earmark-spreadsheet-fill', JPG: 'bi-file-earmark-image-fill', JPEG: 'bi-file-earmark-image-fill', PNG: 'bi-file-earmark-image-fill', MP3: 'bi-file-earmark-music-fill', ZIP: 'bi-file-earmark-zip-fill' }[d.type] || 'bi-file-earmark-arrow-down-fill'; }
 function docButton(d) {
   if (!d.url) return '<span class="text-mid-purple fw-light">File not available</span>';
@@ -1588,14 +1594,14 @@ function renderParts(l, allParts, openFirst, openPart = null) {
     let card = '';
     switch (p.media_type) {
       case 'Video': card = `<div class="media d-block d-md-flex align-items-center"><div class="img-thumbnail shadow-sm img-fluid ${info ? 'w-50' : 'w-100'} align-self-start ms-1 me-3 mb-3 mb-md-0">${p.wistia_id ? wistia(p.wistia_id, p.stream_uid) : '<div class="notice">No video id on this part.</div>'}</div><div class="media-body px-1 ${info ? '' : 'd-none'}">${infoHtml}</div></div>`; break;
-      case 'Audio': card = `<div class="media d-block align-items-center"><div class="img-thumbnail shadow-sm img-fluid w-100 px-2 ${info ? 'mb-4' : ''}"><audio controls controlsList="nodownload" style="width:100%;" class="mt-2" preload="none"><source src="${esc(p.s3_url)}" type="audio/mpeg"></audio></div>${info ? `<div class="media-body w-100 px-1">${infoHtml}</div>` : ''}</div>`; break;
+      case 'Audio': card = `<div class="media d-block align-items-center"><div class="img-thumbnail shadow-sm img-fluid w-100 px-2 ${info ? 'mb-4' : ''}"><audio controls controlsList="nodownload" style="width:100%;" class="mt-2" preload="none"><source src="${esc(partFile(p).url)}" type="${esc(partFile(p).type || (/\.wav(\?|$)/i.test(p.s3_url || '') ? 'audio/wav' : 'audio/mpeg'))}"></audio></div>${info ? `<div class="media-body w-100 px-1">${infoHtml}</div>` : ''}</div>`; break;
       case 'Download': card = `<div class="media d-block align-items-center"><div class="border border-primary bg-light-purple rounded p-2 ${info ? 'mb-4' : ''}"><a href="${esc(p.s3_url)}" download class="btn btn-primary" target="_blank" rel="noopener"><i class="bi-cloud-download me-2"></i>${esc(p.download_button || 'Download File')}</a><span class="ms-3 text-primary">${esc(p.download_info || 'Save and open this file to complete this part of the lesson.')}</span></div>${info ? `<div class="media-body w-100 px-1">${infoHtml}</div>` : ''}</div>`; break;
       case 'Slides': {
         const deck = p.slides_base_url ? { google_slide_id: 'a' + p.asset_id, slide_count: p.file_pages, width: p.slide_width, height: p.slide_height, base_url: p.slides_base_url } : D.slides && D.slides.get(p.google_slide_id);
         const show = deck ? slidePlayer(deck) : `<div class="slideshow-container" style="position: relative; width: 100%; min-height: ${info ? '280px' : '560px'};"><iframe src="https://docs.google.com/presentation/d/e/${esc(p.google_slide_id)}/embed?start=false&loop=false&delayms=60000" frameborder="0" allowfullscreen style="width: 100%; height: 100%; position:absolute; inset:0;" title="Slides"></iframe></div><small class="d-block text-mid-purple fw-light mt-2">Click the dots (<i class="text-primary bi-three-dots-vertical"></i>) to play in full-screen.</small>`;
         card = `<div class="media d-block d-md-flex align-items-center"><div class="img-thumbnail shadow-sm img-fluid ${info ? 'w-50' : 'w-100'} align-self-start me-3 p-2">${show}</div><div class="media-body px-1 ${info ? '' : 'd-none'}">${infoHtml}</div></div>`; break;
       }
-      case 'Image': card = `<div class="media d-block d-md-flex align-items-center"><img src="${esc(p.s3_url)}" alt="${esc(p.heading || '')}" class="img-thumbnail shadow-sm img-fluid ${info ? 'w-50' : 'w-100'} align-self-start me-3 p-2" loading="lazy"><div class="media-body px-1 ${info ? '' : 'd-none'}">${infoHtml}</div></div>`; break;
+      case 'Image': card = `<div class="media d-block d-md-flex align-items-center"><img src="${esc(partFile(p).url)}" alt="${esc(p.heading || '')}" class="img-thumbnail shadow-sm img-fluid ${info ? 'w-50' : 'w-100'} align-self-start me-3 p-2" loading="lazy"><div class="media-body px-1 ${info ? '' : 'd-none'}">${infoHtml}</div></div>`; break;
       default: card = infoHtml || '<p class="card-text text-mid-purple fw-light mb-1">No content.</p>';
     }
     const dur = p.duration && p.duration.trim() !== ':' ? `<span class="d-flex justify-content-end w-100 text-muted text-mid-purple fw-light"><span class="lesson-icon text-truncate ms-2 my-1"><i class="bi-stopwatch text-purple mr-1"></i> ${esc(p.duration)}</span></span>` : '';
