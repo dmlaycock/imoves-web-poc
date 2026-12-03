@@ -13,3 +13,4 @@ const PICTURES_BASE = 'https://media.imoves.com';
 // v0.73: the sign-in page of the previous platform, offered on the sign-in screen for anyone who has a
 // problem with the new one. Remove the toggle (showLogin in auth.js) when the old platform is switched off.
 const OLD_PLATFORM_LOGIN = 'https://platform.imoves.com/login';
+const OLD_PLATFORM_HOME = 'https://platform.imoves.com/';   // v0.74: the header's "Switch to previous version" link

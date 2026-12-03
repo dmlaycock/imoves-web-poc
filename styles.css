@@ -104,6 +104,10 @@ body.with-bg-img { background-repeat: no-repeat; background-position: center 50p
 body.with-bg-img .main-content, body.with-bg-img .footer-brush-container, body.with-bg-img .brush-container, body.with-bg-img .non-niched-header, body.with-bg-img .navbar-subjects { background: transparent !important; }
 #app .main-content { background: var(--light-purple); }
 .poc-badge { position: absolute; left: 50%; transform: translateX(-50%); top: 2px; background: var(--pink); color: #fff; font-size: 10px; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 999px; white-space: nowrap; z-index: 20; }
+/* v0.74: the badge is now the "Switch to previous version" link */
+a.poc-badge { font-size: 11px; padding: 4px 10px; text-decoration: none; transition: background .18s var(--ease), box-shadow .18s var(--ease); }
+a.poc-badge:hover, a.poc-badge:focus-visible { color: #fff; text-decoration: underline; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+body.signed-out a.poc-badge { display: none; }   /* the sign-in card has its own switch */
 .poc-foot { font-size: 11px; opacity: .8; margin-top: .25rem; }
 .badge.passcode { background: var(--orange); color: #2b2130; font-size: 11px; vertical-align: middle; margin-left: .4rem; }
 #scrollable-navbar .subject-button.active { outline: 2px solid #fff; outline-offset: -2px; }
