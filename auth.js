@@ -172,22 +172,6 @@ const Auth = (() => {
         <form class="login-card" id="loginform" novalidate>
           <img src="https://imovesnew.s3.eu-west-1.amazonaws.com/platformlogo/logo" alt="imoves" class="login-logo">
           <h1>Sign in</h1>
-          <div class="version-row">
-            <div class="version-toggle" role="radiogroup" aria-label="Which version of imoves to sign in to">
-              <button type="button" role="radio" aria-checked="true" data-version="new">New (Beta)</button>
-              <button type="button" role="radio" aria-checked="false" data-version="old">Legacy version</button>
-            </div>
-            <span class="version-info">
-              <button type="button" id="versioninfo" aria-label="About the new version" aria-expanded="false" aria-describedby="versiontip"><i class="bi-info-circle"></i></button>
-              <span role="tooltip" id="versiontip">The new version includes a range of performance improvements to give you a quicker, smoother imoves.</span>
-            </span>
-          </div>
-          <div id="login-old" class="hidden">
-            <p class="muted light">Having a problem with the new version? The legacy version is still here while we move everyone across.</p>
-            <a class="btn btn-outline-primary" id="oldbtn" href="${esc(OLD_PLATFORM_LOGIN)}"><i class="bi-box-arrow-up-right"></i> Sign in to the legacy version</a>
-            <p class="muted light small">You sign in there with the same email address and password.</p>
-          </div>
-          <div id="login-new">
           <p class="muted light">Use your imoves email address and password.</p>
           ${message ? `<div class="notice" role="status">${esc(message)}</div>` : ''}
           <div class="notice hidden" id="loginerror" role="alert"></div>
@@ -195,13 +179,48 @@ const Auth = (() => {
           <input id="le" type="email" autocomplete="email" required>
           <label for="lp">Password</label>
           <input id="lp" type="password" autocomplete="current-password" required>
-          <button class="btn btn-primary" type="submit" id="loginbtn"><i class="bi-box-arrow-in-right"></i> Sign in</button>
-          <p class="muted light small">Forgotten your password? Password reset comes with Phase 2 of the rebuild - for now, reset it on <a href="https://platform.imoves.com/password/reset" target="_blank" rel="noopener">platform.imoves.com</a> and sign in here with the new one after the next credentials refresh.</p>
+          <div class="version-switch">
+            <span class="vs-label" id="vs-new">New (Beta)</span>
+            <button type="button" role="switch" aria-checked="false" id="versionswitch" aria-label="Use the legacy version instead of the new version"><span></span></button>
+            <span class="vs-label" id="vs-old">Legacy version</span>
+            <span class="version-info">
+              <button type="button" id="versioninfo" aria-label="About the new version" aria-expanded="false" aria-describedby="versiontip"><i class="bi-info-circle"></i></button>
+              <span role="tooltip" id="versiontip">The new version includes a range of performance improvements to give you a quicker, smoother imoves.</span>
+            </span>
           </div>
+          <p class="muted light small hidden" id="legacynote">The legacy version has its own sign-in page. Use the same email address and password there.</p>
+          <button class="btn btn-primary" type="submit" id="loginbtn"><i class="bi-box-arrow-in-right"></i> Sign in</button>
+          <p class="muted light small">Forgotten your password? <a href="https://platform.imoves.com/password/reset" target="_blank" rel="noopener">Reset it on the legacy site</a>. Your new password works here from the next morning.</p>
         </form>
       </div>`;
+    // v0.77: the version switch is a small, quiet control under the password (the new version is the one
+    // we want used). Off = new (Beta), the default on every visit. On = legacy: the fields are set aside
+    // and the button opens the legacy platform's own sign-in page (OLD_PLATFORM_LOGIN in config.js),
+    // because the legacy platform cannot accept a sign-in passed from another site.
+    const sw = document.getElementById('versionswitch'), btn0 = document.getElementById('loginbtn');
+    const SIGN_IN = '<i class="bi-box-arrow-in-right"></i> Sign in';
+    const legacy = () => sw.getAttribute('aria-checked') === 'true';
+    const setLegacy = on => {
+      sw.setAttribute('aria-checked', String(on));
+      document.getElementById('loginform').classList.toggle('legacy', on);
+      document.getElementById('le').disabled = on; document.getElementById('lp').disabled = on;
+      document.getElementById('legacynote').classList.toggle('hidden', !on);
+      document.getElementById('loginerror').classList.add('hidden');
+      btn0.innerHTML = on ? '<i class="bi-box-arrow-up-right"></i> Go to legacy sign-in' : SIGN_IN;
+    };
+    sw.addEventListener('click', () => setLegacy(!legacy()));
+    document.getElementById('vs-new').addEventListener('click', () => setLegacy(false));
+    document.getElementById('vs-old').addEventListener('click', () => setLegacy(true));
+    // The (i) beside the switch: hover and keyboard focus show the tip through CSS; a tap or click
+    // pins it open, and a tap elsewhere or Esc closes it.
+    const info = document.getElementById('versioninfo');
+    const tip = open => info.setAttribute('aria-expanded', String(open));
+    info.addEventListener('click', e => { e.stopPropagation(); tip(info.getAttribute('aria-expanded') !== 'true'); });
+    document.getElementById('loginform').addEventListener('click', () => tip(false));
+    document.getElementById('loginform').addEventListener('keydown', e => { if (e.key === 'Escape') tip(false); });
     document.getElementById('loginform').addEventListener('submit', async e => {
       e.preventDefault();
+      if (legacy()) { location.href = OLD_PLATFORM_LOGIN; return; }
       const err = document.getElementById('loginerror'), btn = document.getElementById('loginbtn');
       err.classList.add('hidden');
       btn.disabled = true; btn.innerHTML = 'Signing in…';
@@ -209,29 +228,8 @@ const Auth = (() => {
         if (await signIn(document.getElementById('le').value.trim(), document.getElementById('lp').value)) await startApp();
       } catch (ex) {
         err.textContent = ex.message; err.classList.remove('hidden');
-        btn.disabled = false; btn.innerHTML = '<i class="bi-box-arrow-in-right"></i> Sign in';
+        btn.disabled = false; btn.innerHTML = SIGN_IN;
       }
-    });
-    // v0.73: the new version by default; a teacher who has hit a problem can switch to the legacy
-    // version (named "Legacy version" and "New (Beta)" from v0.76), which opens its own sign-in page (OLD_PLATFORM_LOGIN in config.js). The choice is
-    // not remembered: every visit starts on the new version.
-    const toggles = [...document.querySelectorAll('.version-toggle button')];
-    const pick = v => {
-      toggles.forEach(b => b.setAttribute('aria-checked', String(b.dataset.version === v)));
-      document.getElementById('login-new').classList.toggle('hidden', v !== 'new');
-      document.getElementById('login-old').classList.toggle('hidden', v !== 'old');
-      (v === 'new' ? document.getElementById('le') : document.getElementById('oldbtn')).focus();
-    };
-    toggles.forEach(b => b.addEventListener('click', () => pick(b.dataset.version)));
-    // v0.76: the (i) beside the switch. Hover and keyboard focus show the tip through CSS; a tap or click
-    // pins it open, and a tap elsewhere or Esc closes it.
-    const info = document.getElementById('versioninfo');
-    const tip = open => info.setAttribute('aria-expanded', String(open));
-    info.addEventListener('click', e => { e.stopPropagation(); tip(info.getAttribute('aria-expanded') !== 'true'); });
-    document.getElementById('loginform').addEventListener('click', () => tip(false));
-    document.getElementById('loginform').addEventListener('keydown', e => { if (e.key === 'Escape') tip(false); });
-    document.querySelector('.version-toggle').addEventListener('keydown', e => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const v = e.key === 'ArrowLeft' ? 'new' : 'old'; pick(v); toggles.find(b => b.dataset.version === v).focus(); }
     });
     document.getElementById('le').focus();
   }

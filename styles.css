@@ -80,25 +80,26 @@ body.signed-out nav a.nbtn, body.signed-out #classage { display: none; }
 .login-card .btn:disabled { opacity: .6; }
 .login-card .notice { margin: .4rem 0 .2rem; }
 .login-card .small { font-size: .85rem; margin: 1rem 0 0; text-align: center; }
-/* v0.73: new / previous version switch on the sign-in card */
-.version-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: .7rem 0 .9rem; padding: 4px; background: var(--light-purple); border-radius: 999px; }
-.version-toggle button { font: inherit; font-weight: 600; font-size: .95rem; padding: .5rem .6rem; min-height: 42px; border: 0; border-radius: 999px; background: transparent; color: var(--purple); cursor: pointer; transition: background .18s var(--ease), color .18s var(--ease), box-shadow .18s var(--ease); }
-.version-toggle button[aria-checked="true"] { background: var(--purple); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
-.version-toggle button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
-/* v0.76: the (i) and its tip beside the switch */
-.version-row { display: flex; align-items: center; gap: .45rem; }
-.version-row .version-toggle { flex: 1; }
+/* v0.77: the version switch - a small, quiet control under the password (it replaced the large v0.73 switch) */
+.version-switch { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; margin: .7rem 0 0; font-size: .8rem; color: #8a7d90; }
+.version-switch .vs-label { cursor: pointer; user-select: none; }
+.version-switch #vs-new { color: var(--purple); font-weight: 600; }
+.login-card.legacy .version-switch #vs-new { color: #8a7d90; font-weight: 400; }
+.login-card.legacy .version-switch #vs-old { color: #2b2130; font-weight: 600; }
+#versionswitch { position: relative; width: 34px; height: 20px; padding: 0; border: 0; border-radius: 999px; background: var(--light-purple); cursor: pointer; flex: none; transition: background .18s var(--ease); }
+#versionswitch span { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform .18s var(--ease); }
+#versionswitch[aria-checked="true"] { background: #8a7d90; }
+#versionswitch[aria-checked="true"] span { transform: translateX(14px); }
+#versionswitch:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.login-card input:disabled { background: #f4f1f5; color: #8a7d90; }
+.login-card #legacynote { margin: .5rem 0 0; }
 .version-info { position: relative; display: inline-flex; }
-.version-info button { font: inherit; font-size: 1.15rem; line-height: 1; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--purple); cursor: pointer; transition: background .18s var(--ease); }
-.version-info button:hover, .version-info button[aria-expanded="true"] { background: var(--ultra-purple); }
+.version-info button { font: inherit; font-size: .95rem; line-height: 1; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: #8a7d90; cursor: pointer; transition: background .18s var(--ease); }
+.version-info button:hover, .version-info button[aria-expanded="true"] { background: var(--ultra-purple); color: var(--purple); }
 .version-info button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
 .version-info [role="tooltip"] { position: absolute; right: -6px; top: calc(100% + 8px); width: min(260px, 72vw); background: #2b2130; color: #fff; font-size: .85rem; font-weight: 400; line-height: 1.35; text-align: left; padding: .6rem .75rem; border-radius: var(--radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 30; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .16s var(--ease), transform .16s var(--ease), visibility .16s; pointer-events: none; }
-.version-info [role="tooltip"]::before { content: ''; position: absolute; right: 16px; bottom: 100%; border: 7px solid transparent; border-bottom-color: #2b2130; }
+.version-info [role="tooltip"]::before { content: ''; position: absolute; right: 11px; bottom: 100%; border: 7px solid transparent; border-bottom-color: #2b2130; }
 .version-info button:hover + [role="tooltip"], .version-info button:focus-visible + [role="tooltip"], .version-info button[aria-expanded="true"] + [role="tooltip"] { opacity: 1; visibility: visible; transform: none; }
-#login-new, #login-old { display: flex; flex-direction: column; }
-#login-new.hidden, #login-old.hidden { display: none; }
-#login-new > p, #login-old > p { text-align: center; }
-#login-old .btn { text-decoration: none; }
 
 /* per-user context strip, locked lessons, sticky banner (Phase 1 increment 2) */
 .userctx { display: inline-flex; flex-direction: column; line-height: 1.25; margin-right: .5rem; max-width: 30%; }
@@ -118,6 +119,9 @@ body.with-bg-img .main-content, body.with-bg-img .footer-brush-container, body.w
 a.poc-badge { font-size: 11px; padding: 4px 10px; text-decoration: none; transition: background .18s var(--ease), box-shadow .18s var(--ease); }
 a.poc-badge:hover, a.poc-badge:focus-visible { color: #fff; text-decoration: underline; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
 body.signed-out a.poc-badge { display: none; }   /* the sign-in card has its own switch */
+/* v0.77: on a wide screen the link sits level with the middle of the header, not against its top edge */
+.main-nav { position: relative; }
+@media (min-width: 1200px) { a.poc-badge { top: 50%; transform: translate(-50%, -50%); font-size: 12px; padding: 5px 12px; } }
 .poc-foot { font-size: 11px; opacity: .8; margin-top: .25rem; }
 .badge.passcode { background: var(--orange); color: #2b2130; font-size: 11px; vertical-align: middle; margin-left: .4rem; }
 #scrollable-navbar .subject-button.active { outline: 2px solid #fff; outline-offset: -2px; }
