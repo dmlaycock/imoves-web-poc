@@ -442,7 +442,9 @@ async function route() {
     if (p[0] === 'school-management') { location.replace(OLD_PLATFORM_HOME + 'school-management'); return; }
     // if (p[0] === 'school-management' && p[1] === 'school') return pageSchoolDetails();
     // if (p[0] === 'school-management') return pageSchoolManagement();
-    if (p[0] === 'my-school') return pageMySchool();
+    // v0.84: temporary, as School Management (v0.83) - My School is used on the legacy platform for now.
+    if (p[0] === 'my-school') { location.replace(OLD_PLATFORM_HOME + 'profile-school'); return; }
+    // if (p[0] === 'my-school') return pageMySchool();
     if (p[0] === 'upgrade') { app.innerHTML = '<div class="notice">The upgrade options page arrives with Phase 2 of the rebuild.</div>'; return; }
     app.innerHTML = `<div class="notice">Page not found.</div>`;
   } catch (e) { app.innerHTML = `<div class="notice">Something went wrong: ${esc(e.message)}</div>`; }
@@ -550,7 +552,7 @@ function renderUserMenu() {
   const item = (href, label, extra = '', vis = '') => `<a href="${href}" class="dropdown-item btn btn-secondary pl-3 pe-4 shadow-none ${vis}" ${extra}>${label}</a>`;
   const div = (vis = '') => `<div class="dropdown-divider ${vis}"></div>`;
   let html = item('#/', 'Home') + div() + item('#/search', 'Search') + item('#/favourites', 'Favourites') + item('#/curriculum', 'Curriculum') + div() +
-    item('#/profile', 'My Profile') + (m.is_admin ? item(OLD_PLATFORM_HOME + 'school-management', 'School Management', 'target="_blank" rel="noopener"') : item('#/my-school', 'My School')) +   // v0.83 (David, 3 Dec): School Management opens on the legacy platform for now; the platform6 page stays in the code
+    item('#/profile', 'My Profile') + (m.is_admin ? item(OLD_PLATFORM_HOME + 'school-management', 'School Management', 'target="_blank" rel="noopener"') : item(OLD_PLATFORM_HOME + 'profile-school', 'My School', 'target="_blank" rel="noopener"')) +   // v0.83 (David, 3 Dec): School Management opens on the legacy platform for now; the platform6 page stays in the code
    
     (E.showUpgrade ? item('#/upgrade', 'Upgrade') : '') + div() + item('https://imoves.com/help', 'Help', 'target="_blank" rel="noopener"') + div() +
     `<button type="button" class="dropdown-item btn btn-secondary shadow-none pl-3 pe-4" id="logoutbtn">Log Out</button>`;
