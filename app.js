@@ -59,7 +59,7 @@ async function loadTree() {
   const [subjects, subgroups, subcategories, schemes, links, lessons, subjectLinks] = await Promise.all([
     rest(`${T('subjects')}?select=*&order=order`, { all: true }),
     rest(`${T('subgroups')}?select=*&order=order`, { all: true }),
-    rest(`${T('subcategories')}?select=id,name,order,homepage_order,image,background_image_url,description,subheading,is_live,is_schemes,is_direct_resource,is_redirect_to_category,is_redirect_to_lesson,is_redirect_to_url,is_direct_resource_different_for_free,direct_resource_heading_all,direct_resource_heading_free,direct_resource_heading_paid,direct_resource_text_all,direct_resource_text_free,direct_resource_text_paid,direct_resource_wistia_id_all,direct_resource_wistia_id_free,direct_resource_wistia_id_paid,direct_resource_wistia_duration_all,direct_resource_wistia_duration_free,direct_resource_wistia_duration_paid,is_direct_resource_linked,direct_resource_link_text,direct_resource_link_url,subject_id,subgroup_id,subcategory_redirect_id,lesson_redirect_id,url_redirect,content_noun_derived_plural,content_noun_derived_singular,is_visible_on_homepage,show_all,show_free,show_trial,show_paying&order=order`, { all: true }),
+    rest(`${T('subcategories')}?select=id,name,order,homepage_order,image,background_image_url,description,subheading,is_live,is_schemes,is_direct_resource,is_redirect_to_category,is_redirect_to_lesson,is_redirect_to_url,is_direct_resource_different_for_free,direct_resource_heading_all,direct_resource_heading_free,direct_resource_heading_paid,direct_resource_text_all,direct_resource_text_free,direct_resource_text_paid,direct_resource_wistia_id_all,direct_resource_wistia_id_free,direct_resource_wistia_id_paid,direct_resource_wistia_duration_all,direct_resource_wistia_duration_free,direct_resource_wistia_duration_paid,is_direct_resource_linked,direct_resource_link_text,direct_resource_link_url,subject_id,subgroup_id,subcategory_redirect_id,lesson_redirect_id,url_redirect,content_noun_derived_plural,content_noun_derived_singular,is_visible_on_homepage,show_all,show_free,show_trial,show_paying${PREVIEW.content ? '' : ',direct_resource_stream_uid_all,direct_resource_stream_uid_free,direct_resource_stream_uid_paid'}&order=order`, { all: true }),
     rest(`${T('schemes')}?select=id,name,subheading,description,body_opening_text,body_closing_text,body_subheading_1,body_subheading_1_text,body_subheading_2,body_subheading_2_text,body_subheading_3,body_subheading_3_text,is_live,is_freemium,image,order${PREVIEW.content ? ',body' : ''}`, { all: true }),
     rest(`${T('scheme_subcategories')}?select=*`, { all: true }),
     rest(`${T('lessons')}?select=id,name,is_live,scheme_id,order,description,is_freemium,age_min,age_max,duration,has_video,has_audio,has_downloads,has_slides,has_lesson_plan,has_assessment_template,subject_ids${PREVIEW.content ? ',image' : ''}&order=order`, { all: true }),
@@ -217,7 +217,7 @@ function visibleSubcats(sg) { return subgroupSubcats(sg).filter(sc => canView(sc
 function directResource(sc) {
   if (!sc.is_direct_resource || !(sc.direct_resource_wistia_id_all || sc.direct_resource_wistia_id_paid || sc.direct_resource_wistia_id_free)) return null;
   const v = sc.is_direct_resource_different_for_free ? (canAccessSubject(D.subjectById[sc.subject_id]) && !E.complementary ? 'paid' : 'free') : 'all';
-  return { id: sc[`direct_resource_wistia_id_${v}`], heading: sc[`direct_resource_heading_${v}`], text: sc[`direct_resource_text_${v}`], duration: sc[`direct_resource_wistia_duration_${v}`] };
+  return { id: sc[`direct_resource_wistia_id_${v}`], uid: sc[`direct_resource_stream_uid_${v}`], heading: sc[`direct_resource_heading_${v}`], text: sc[`direct_resource_text_${v}`], duration: sc[`direct_resource_wistia_duration_${v}`] };
 }
 // Subject::featuredVideo.
 function featuredVideo(s) {
@@ -225,7 +225,7 @@ function featuredVideo(s) {
   const a = classAge();
   const v = canAccessSubject(s) ? (a && a <= 6 ? 'paid_ks1' : 'paid_ks2') : 'free';   // User::isKeyStage1: ages 4-5, 5-6 and 6-7
   const id = s[`featured_video_wistia_id_${v}`];
-  return id ? { id, heading: s[`featured_video_heading_${v}`], sub: s[`featured_video_subheading_${v}`], desc: s[`featured_video_description_${v}`] } : null;
+  return id ? { id, uid: s[`featured_video_stream_uid_${v}`], heading: s[`featured_video_heading_${v}`], sub: s[`featured_video_subheading_${v}`], desc: s[`featured_video_description_${v}`] } : null;
 }
 // filters/filtered-out-notice.blade.php with total 0.
 const AGE_NOTICE = `<div class="d-flex align-items-center justify-content-center"><div class="filtered-out-notice alert alert-primary border-primary mt-3" role="alert"><h4 class="alert-heading text-primary mt-2">Remove Age Filter for More <i class="bi-exclamation-circle ms-2 text-danger float-end"></i></h4><hr><button type="button" class="btn btn-primary filter-clear-btn filter-clear-age my-2" id="clearage">&times; Click here to remove your age filter</button></div></div>`;
@@ -360,7 +360,24 @@ function noun(sc, n) { return n === 1 ? (sc.content_noun_derived_singular || 'le
 function subcatIsFree(sc) { return subcatSchemes(sc).some(s => s.is_freemium); }
 function subcatHref(sc) { return `#/subject/${sc.subject_id}/subcategory/${sc.id}`; }
 function lessonHref(l, sc) { return `#/lesson/${l.id}` + (sc ? `?sc=${sc.id}` : ''); }
-function wistia(id) { return `<div class="wistia-ratio videobox"><iframe src="https://fast.wistia.net/embed/iframe/${esc(id)}?videoFoam=true" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe></div>`; }
+// v0.67: videos play from Cloudflare Stream. The Stream UID comes from the record itself
+// (lesson_parts.stream_uid, subjects.featured_video_stream_uid_*, subcategories.direct_resource_stream_uid_*,
+// carried from Quickbase by the content refresh) or, failing that, from public.video_stream_map by
+// Wistia id. A video with no Stream copy still plays from Wistia until Wistia is switched off.
+// ?player=wistia forces the Wistia player for comparison. (Ported from the Version B side build,
+// which is retired; the function keeps its name because every video on the site goes through it.)
+const FORCE_WISTIA = /[?&]player=wistia\b/.test(location.search);
+function wistia(id, uid) {
+  const u = !FORCE_WISTIA && (uid || (D.streamMap && D.streamMap.get(id)));
+  if (u) return `<div class="wistia-ratio videobox" data-player="stream"><iframe src="https://${STREAM_DOMAIN}/${esc(u)}/iframe?preload=metadata&letterboxColor=transparent" loading="lazy" allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Video"></iframe></div>`;
+  return `<div class="wistia-ratio videobox" data-player="wistia"><iframe src="https://fast.wistia.net/embed/iframe/${esc(id)}?videoFoam=true" allow="autoplay; fullscreen" allowfullscreen title="Video"></iframe></div>`;
+}
+async function loadStreamMap() {
+  try { const rows = await rest('video_stream_map?select=wistia_id,stream_uid', { all: true }); D.streamMap = new Map(rows.map(r => [r.wistia_id, r.stream_uid])); }
+  catch (e) { D.streamMap = new Map(); }
+  const el = document.getElementById('playerstamp');
+  if (el) el.textContent = FORCE_WISTIA ? 'Videos: Wistia (forced).' : D.streamMap.size ? 'Videos: Cloudflare Stream, Wistia fallback.' : 'Videos: Wistia (Stream map not available).';
+}
 function setBg(url) { document.body.style.backgroundImage = url ? `url('${url.replace(/ /g, '%20')}')` : ''; document.body.classList.toggle('with-bg-img', !!url); document.body.classList.remove('bg-no-margin'); }
 
 // ---------- routing ----------
@@ -598,7 +615,7 @@ function pageSubject(id) {
     ${s.description ? `<div class="collapse-smooth"><div><div class="card-body"><p class="fw-light text-primary h6 mb-0">${nl(s.description)}</p></div></div></div>` : ''}</div><hr></div></div>`;
   if (video) html += `<div class="row"><div class="col-12"><div class="card shadow-lg border-primary mb-5">
     <h5 class="card-header bg-primary bg-gradient-primary text-white">${esc(vHead || 'Featured')}${vSub ? ` <small class="text-white-50 ml-0 ml-sm-2 d-block d-sm-inline">${esc(vSub)}</small>` : ''}<small class="float-end"><span class="badge bg-warning"><i class="bi-star-fill mr-1 mt-1"></i> <span style="position: relative; top: 1px;">Featured</span></span></small></h5>
-    <div class="card-body pb-1"><div class="row"><div class="col-12 mb-3"><div class="media d-block"><div class="img-thumbnail shadow-lg img-fluid scheme-thumbnail w-100 d-block border-primary border-dashed p-2">${wistia(video)}</div>
+    <div class="card-body pb-1"><div class="row"><div class="col-12 mb-3"><div class="media d-block"><div class="img-thumbnail shadow-lg img-fluid scheme-thumbnail w-100 d-block border-primary border-dashed p-2">${wistia(video, fv.uid)}</div>
     ${vDesc ? `<div class="media-body px-1 pt-4"><p class="card-text text-purple fw-light lead mb-0">${nl(vDesc)}</p></div>` : ''}</div></div></div></div></div></div></div>`;
   const subgroups = subjectSubgroups(id);
   if (!subgroups.length && classAge() != null) html += AGE_NOTICE;
@@ -1197,7 +1214,7 @@ function pageSubcategory(subjectId, id) {
   if (sc.is_direct_resource) {
     const dr = directResource(sc), vid = dr && dr.id;
     const head = (dr && dr.heading) || sc.name, drText = dr ? dr.text : sc.description;
-    html += `<div class="row"><div class="col-12"><div class="card shadow-lg border-primary mb-5"><h5 class="card-header bg-primary bg-gradient-primary text-white">${esc(head)}</h5><div class="card-body pb-1"><div class="row"><div class="col-12 mb-3"><div class="media d-block">${vid ? `<div class="img-thumbnail shadow-lg img-fluid scheme-thumbnail w-100 d-block border-primary border-dashed p-2">${wistia(vid)}</div>` : ''}<div class="media-body px-1 pt-4"><p class="card-text text-purple fw-light lead mb-0">${nl(drText)}</p></div></div></div></div>${sc.is_direct_resource_linked && sc.direct_resource_link_url ? `<div class="row"><div class="col-sm"><div class="filtered-out-notice alert d-block alert-primary bg-extra-light-purple border-primary mb-4" role="alert"><p class="text-primary my-0 d-flex justify-content-between align-items-center"><a class="text-primary stretched-link" href="${esc(sc.direct_resource_link_url)}" target="_blank" rel="noopener"><i class="bi-arrow-right-circle me-2 text-primary"></i>${esc(sc.direct_resource_link_text || 'Open')}</a></p></div></div></div>` : ''}</div></div></div></div>`;
+    html += `<div class="row"><div class="col-12"><div class="card shadow-lg border-primary mb-5"><h5 class="card-header bg-primary bg-gradient-primary text-white">${esc(head)}</h5><div class="card-body pb-1"><div class="row"><div class="col-12 mb-3"><div class="media d-block">${vid ? `<div class="img-thumbnail shadow-lg img-fluid scheme-thumbnail w-100 d-block border-primary border-dashed p-2">${wistia(vid, dr.uid)}</div>` : ''}<div class="media-body px-1 pt-4"><p class="card-text text-purple fw-light lead mb-0">${nl(drText)}</p></div></div></div></div>${sc.is_direct_resource_linked && sc.direct_resource_link_url ? `<div class="row"><div class="col-sm"><div class="filtered-out-notice alert d-block alert-primary bg-extra-light-purple border-primary mb-4" role="alert"><p class="text-primary my-0 d-flex justify-content-between align-items-center"><a class="text-primary stretched-link" href="${esc(sc.direct_resource_link_url)}" target="_blank" rel="noopener"><i class="bi-arrow-right-circle me-2 text-primary"></i>${esc(sc.direct_resource_link_text || 'Open')}</a></p></div></div></div>` : ''}</div></div></div></div>`;
   }
   if (!sc.is_schemes && !sc.is_direct_resource) html += '<div class="notice">This section has no live schemes at the moment.</div>';
   app.innerHTML = html + `</div></div></div></div>`;
@@ -1570,7 +1587,7 @@ function renderParts(l, allParts, openFirst, openPart = null) {
     const infoHtml = info ? para(p.additional_info) : '';
     let card = '';
     switch (p.media_type) {
-      case 'Video': card = `<div class="media d-block d-md-flex align-items-center"><div class="img-thumbnail shadow-sm img-fluid ${info ? 'w-50' : 'w-100'} align-self-start ms-1 me-3 mb-3 mb-md-0">${p.wistia_id ? wistia(p.wistia_id) : '<div class="notice">No video id on this part.</div>'}</div><div class="media-body px-1 ${info ? '' : 'd-none'}">${infoHtml}</div></div>`; break;
+      case 'Video': card = `<div class="media d-block d-md-flex align-items-center"><div class="img-thumbnail shadow-sm img-fluid ${info ? 'w-50' : 'w-100'} align-self-start ms-1 me-3 mb-3 mb-md-0">${p.wistia_id ? wistia(p.wistia_id, p.stream_uid) : '<div class="notice">No video id on this part.</div>'}</div><div class="media-body px-1 ${info ? '' : 'd-none'}">${infoHtml}</div></div>`; break;
       case 'Audio': card = `<div class="media d-block align-items-center"><div class="img-thumbnail shadow-sm img-fluid w-100 px-2 ${info ? 'mb-4' : ''}"><audio controls controlsList="nodownload" style="width:100%;" class="mt-2" preload="none"><source src="${esc(p.s3_url)}" type="audio/mpeg"></audio></div>${info ? `<div class="media-body w-100 px-1">${infoHtml}</div>` : ''}</div>`; break;
       case 'Download': card = `<div class="media d-block align-items-center"><div class="border border-primary bg-light-purple rounded p-2 ${info ? 'mb-4' : ''}"><a href="${esc(p.s3_url)}" download class="btn btn-primary" target="_blank" rel="noopener"><i class="bi-cloud-download me-2"></i>${esc(p.download_button || 'Download File')}</a><span class="ms-3 text-primary">${esc(p.download_info || 'Save and open this file to complete this part of the lesson.')}</span></div>${info ? `<div class="media-body w-100 px-1">${infoHtml}</div>` : ''}</div>`; break;
       case 'Slides': {
@@ -1628,7 +1645,7 @@ async function startApp() {
     app.innerHTML = '<div class="loading">Loading the library…</div>';
     await loadPreviewView(); previewBanner();
     initEntitlements();
-    await Promise.all([loadTree(), loadMyLessons(), loadSlides()]);
+    await Promise.all([loadTree(), loadMyLessons(), loadSlides(), loadStreamMap()]);
     watchImages();   // v0.45: lazy images fade in
     renderSubjectBar();
     renderUserContext();

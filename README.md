@@ -20,5 +20,6 @@ is personal data, so nothing is shown without a Supabase Auth login; the databas
 signed-in staff role only. Its tables are loaded by the "Accounts PoC database" workflow in
 that repository.
 
-`version-b/index.html` is the teacher view at v0.23 playing videos from Cloudflare Stream, with
-Wistia as the fallback (see `version-b/README.md`). The root page and `demo/` still use Wistia.
+From v0.67 the root page plays videos from Cloudflare Stream, with Wistia as the fallback for
+any video that has no Stream copy. `version-b/` (the earlier Stream side build) is retired and
+forwards to the root page. `demo/` is the frozen v0.19 snapshot and still uses Wistia.
