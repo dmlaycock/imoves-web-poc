@@ -301,7 +301,23 @@ const nl = s => esc(s).trim()
   .replace(/&lt;(\/?)(b|strong|em)&gt;/g, '<$1$2>')
   .replace(/&lt;br ?\/?&gt;/g, '<br>')
   .replace(/\r?\n/g, '<br>');   // nl2br, as the live templates
-const img = p => p ? (p.startsWith('http') ? p : CF + p) : CF + 'defaultimages/default_s.png';
+// v0.71 (WF-009): pictures and page backgrounds load from their R2 copies. A copy keeps the old
+// path under pictures/, so its address follows from the old address by rule (keep in step with
+// keyOf() in files-migration/pictures.js). A picture whose copy does not load falls back to the
+// old file, once. PICTURES_BASE = '' in config.js switches this off.
+function pic(u) {
+  if (!PICTURES_BASE || !u || !u.startsWith(CF)) return u;
+  try {
+    const segs = new URL(u.trim().replace(/ /g, '%20')).pathname.split('/').filter(Boolean).map(s => { try { return decodeURIComponent(s); } catch (e) { return s; } });
+    return segs.length ? `${PICTURES_BASE}/pictures/${segs.map(encodeURIComponent).join('/')}` : u;
+  } catch (e) { return u; }
+}
+const unpic = u => CF + u.slice((PICTURES_BASE + '/pictures/').length);
+document.addEventListener('error', e => {
+  const el = e.target;
+  if (el && el.tagName === 'IMG' && PICTURES_BASE && el.src.startsWith(PICTURES_BASE + '/pictures/') && !el.dataset.picFallback) { el.dataset.picFallback = '1'; el.src = unpic(el.src); }
+}, true);
+const img = p => pic(p ? (p.startsWith('http') ? p : CF + p) : CF + 'defaultimages/default_s.png');
 const limit = (s, n) => (s && s.length > n) ? s.slice(0, n - 1) + '…' : (s || '');
 function ageRange(lessons) {
   const mins = lessons.map(l => l.age_min).filter(Number.isFinite), maxs = lessons.map(l => l.age_max).filter(Number.isFinite);
@@ -378,7 +394,15 @@ async function loadStreamMap() {
   const el = document.getElementById('playerstamp');
   if (el) el.textContent = FORCE_WISTIA ? 'Videos: Wistia (forced).' : D.streamMap.size ? 'Videos: Cloudflare Stream, Wistia fallback.' : 'Videos: Wistia (Stream map not available).';
 }
-function setBg(url) { document.body.style.backgroundImage = url ? `url('${url.replace(/ /g, '%20')}')` : ''; document.body.classList.toggle('with-bg-img', !!url); document.body.classList.remove('bg-no-margin'); }
+let bgWanted = '';
+function setBg(url) {
+  const put = u => { document.body.style.backgroundImage = u ? `url('${u.replace(/ /g, '%20').replace(/'/g, '%27')}')` : ''; };
+  const copy = url ? pic(url) : '';
+  bgWanted = url || '';
+  put(copy);
+  if (copy && copy !== url) { const probe = new Image(); probe.onerror = () => { if (bgWanted === url) put(url); }; probe.src = copy; }   // v0.71: old file if the copy does not load
+  document.body.classList.toggle('with-bg-img', !!url); document.body.classList.remove('bg-no-margin');
+}
 
 // ---------- routing ----------
 const app = document.getElementById('app-page');

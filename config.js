@@ -7,3 +7,6 @@ const LOADED_AT = '2026-12-03';
 const CF = 'https://d1i2jq09uv1ah.cloudfront.net/';
 // v0.67: Cloudflare Stream delivery domain for the imoves account (the video player, wistia() in app.js).
 const STREAM_DOMAIN = 'customer-q4gm0gw925cd2f03.cloudflarestream.com';
+// v0.71: where the R2 copies of pictures and backgrounds are served from (pic() in app.js). Change this
+// one line when the bucket gets its custom domain (issues log WF-004); '' goes back to the old store.
+const PICTURES_BASE = 'https://pub-b0bf7cf003e0495984268642ea8fdd59.r2.dev';
