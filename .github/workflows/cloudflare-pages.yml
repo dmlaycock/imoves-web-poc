@@ -1,0 +1,60 @@
+name: Deploy to Cloudflare Pages
+
+# Publishes this repository to the Cloudflare Pages project "imoves-platform6" on the imoves
+# Cloudflare account (the home of platform6.imoves.com once the domain is moved there).
+# Cloudflare's own GitHub link fails on this account (401), so the deploy runs from here.
+#
+# Secret: CLOUDFLARE_API_TOKEN - a Cloudflare API token limited to the imoves account with
+# "Cloudflare Pages: Edit". Until it is set, this workflow does nothing and says so.
+# The GitHub Pages workflow (pages.yml) keeps running beside it until the domain has moved.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-pages
+  cancel-in-progress: true
+
+env:
+  PROJECT: imoves-platform6
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Is the Cloudflare token set?
+        id: token
+        env:
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -n "$T" ]; then echo "set=yes" >> "$GITHUB_OUTPUT"; else echo "::notice::CLOUDFLARE_API_TOKEN is not set yet - nothing deployed to Cloudflare"; fi
+
+      - name: Collect the site files
+        if: steps.token.outputs.set == 'yes'
+        run: |
+          mkdir -p /tmp/site
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'README.md' --exclude '.nojekyll' ./ /tmp/site/
+          echo "files: $(find /tmp/site -type f | wc -l), version: $(cat /tmp/site/version.txt 2>/dev/null || echo unknown)"
+
+      - name: Create the Pages project if it does not exist
+        if: steps.token.outputs.set == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 pages project create "$PROJECT" --production-branch main || echo "project already exists"
+
+      - name: Deploy
+        if: steps.token.outputs.set == 'yes'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npx --yes wrangler@4 pages deploy /tmp/site --project-name "$PROJECT" --branch main --commit-dirty=true
