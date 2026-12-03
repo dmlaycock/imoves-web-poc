@@ -1674,6 +1674,11 @@ async function pageSearch(q) {
 // Auth first (Phase 1): no content without signing in, as on the live platform.
 // Auth.init() restores a saved session; otherwise auth.js shows the sign-in screen
 // and calls startApp() itself after a successful sign-in.
+// v0.80: called by auth.js when the user's record has been re-read from Quickbase (every 15
+// minutes): access and the header follow at once; the page in view redraws at the next move.
+function onMeRefreshed() {
+  try { initEntitlements(); renderSubjectBar(); renderUserContext(); renderUserMenu(); Auth.renderUser(); } catch (e) { /* next navigation picks it up */ }
+}
 async function startApp() {
   try {
     app.innerHTML = '<div class="loading">Loading the library…</div>';

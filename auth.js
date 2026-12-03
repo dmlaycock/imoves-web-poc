@@ -20,6 +20,7 @@ const Auth = (() => {
   const LS_SESSION = 'imoves.session';
   const LS_TOKEN = 'imoves.sessionToken';
   const LS_COOKIE = 'imoves.loginCookie';
+  const LS_ME_AT = 'imoves.meAt';      // v0.80: when this user's record was last read from Quickbase
   const LS_VIA = 'imoves.via';         // 'passcode' while impersonating
   let session = null;   // { access_token, refresh_token, expires_at (seconds) }
   let me = null;        // web_me() row, or { staff: true } for staff log-ins
@@ -56,8 +57,29 @@ const Auth = (() => {
   // After a session exists: profile, login log + single-session token, top bar.
   // Every account is a Quickbase teacher (only Quickbase credentials work); staff
   // is just an extra claim on some of them, shown as a badge.
+  // v0.80: the user's record (access, school, switches) is read from Quickbase at sign-in and
+  // then at most every 15 minutes, as the legacy platform does (its user cache lasts 900 seconds).
+  // The web-me-refresh function brings this user's rows up to date; web_me() then reads them.
+  // Returns 'gone' when the user is no longer live in Quickbase. A failure to reach Quickbase
+  // leaves the last known record in place and is tried again at the next check.
+  const ME_TTL = 15 * 60 * 1000;
+  async function refreshMe(force) {
+    if (!session) return '';
+    if (!force && Date.now() - (+lsGet(LS_ME_AT) || 0) < ME_TTL) return '';
+    try {
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/web-me-refresh`, { method: 'POST', headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' }, body: '{}' });
+      const j = await r.json().catch(() => ({}));
+      if (j.gone) return 'gone';
+      if (r.ok) { lsSet(LS_ME_AT, String(Date.now())); return 'ok'; }
+    } catch (e) { /* tried again at the next check */ }
+    return '';
+  }
+  async function loadMe() {
+    try { const rows = await rpc('web_me'); return (rows && rows[0]) || null; } catch (e) { return null; }
+  }
   async function afterAuth(freshSignIn) {
-    try { const rows = await rpc('web_me'); me = (rows && rows[0]) || null; } catch (e) { me = null; }
+    if ((await refreshMe(freshSignIn)) === 'gone') { signOut('gone'); return false; }
+    me = await loadMe();
     if (isStaff()) me = Object.assign(me || {}, { staff: true });
     const viaPasscode = lsGet(LS_VIA) === 'passcode';
     if (viaPasscode) me = Object.assign(me || {}, { passcode: true });
@@ -78,7 +100,16 @@ const Auth = (() => {
     try { return (await rpc('web_session_ok', { p_token: token })) !== false; }
     catch (e) { return true; }   // a network blip never signs anyone out
   }
-  async function watch() { if (session && !(await sessionStillOk())) signOut('elsewhere'); }
+  async function watch() {
+    if (!session) return;
+    if (!(await sessionStillOk())) return signOut('elsewhere');
+    const st = await refreshMe(false);
+    if (st === 'gone') return signOut('gone');
+    if (st === 'ok') {   // carry the fresh record into the running page
+      const fresh = await loadMe();
+      if (fresh && me) { Object.assign(me, fresh); if (typeof onMeRefreshed === 'function') onMeRefreshed(); }
+    }
+  }
 
   async function init() {
     const m = location.hash.match(/^#\/login\/(\d+)\/([^/?#]+)/);
@@ -116,7 +147,7 @@ const Auth = (() => {
 
   function clearSession() {
     const t = session && session.access_token;
-    store(null); lsSet(LS_TOKEN, null); lsSet(LS_VIA, null); me = null;
+    store(null); lsSet(LS_TOKEN, null); lsSet(LS_VIA, null); lsSet(LS_ME_AT, null); me = null;
     if (t) gotrue('logout', null, t).catch(() => {});
   }
 
@@ -146,12 +177,13 @@ const Auth = (() => {
 
   function signOut(reason) {
     const t = session && session.access_token;
-    store(null); lsSet(LS_TOKEN, null); lsSet(LS_VIA, null); me = null;
+    store(null); lsSet(LS_TOKEN, null); lsSet(LS_VIA, null); lsSet(LS_ME_AT, null); me = null;
     if (timer) clearInterval(timer);
     if (t) gotrue('logout', null, t).catch(() => {});
     renderUser();
     showLogin(reason === 'elsewhere'
       ? 'Your account has signed in somewhere else, so this session has ended. Only one sign-in at a time is allowed.'
+      : reason === 'gone' ? 'This account is no longer active. Please contact imoves if you think this is a mistake.'
       : reason === 'bye' ? 'You have signed out.' : '');
   }
 
