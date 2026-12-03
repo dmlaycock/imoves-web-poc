@@ -22,6 +22,8 @@ concurrency:
 
 env:
   PROJECT: imoves-platform6
+  # The imoves Cloudflare account (an id, not a secret). The token cannot look it up itself.
+  CLOUDFLARE_ACCOUNT_ID: d2eb65355d3ca6d4a282be7dfdec246f
 
 jobs:
   deploy:
