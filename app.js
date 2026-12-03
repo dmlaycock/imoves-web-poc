@@ -708,11 +708,17 @@ function subcatCard(sc, { heading, sub, cols } = {}) {
 
 // ---------- teacher actions (v0.27) ----------
 // Favourites, mark as done, lesson views, thumb-o-meter and search logging, stored in
-// imoves-poc (web-poc/db/034_teacher_actions.sql) rather than Quickbase (decision 23 Oct).
+// imoves-poc (web-poc/db/034_teacher_actions.sql). v0.85: each is also written to Quickbase as the
+// legacy platform writes it, through web-qb (David, 3 Dec: match legacy point by point).
 const MY = { fav: new Set(), done: new Set(), seen: new Set() };
 async function loadMyLessons() {
-  try { const [r] = await rpc('web_my_lessons'); MY.fav = new Set(r.favourites); MY.done = new Set(r.completed); MY.seen = new Set(r.seen); }
-  catch (e) { console.warn('my lessons unavailable:', e.message); }
+  // v0.85: favourites come from Quickbase (as legacy re-reads them); the same call copies the user's
+  // existing "done" marks across from Quickbase the first time. If Quickbase cannot be reached the
+  // page starts with platform6's own copy.
+  let qbFavs = null;
+  try { qbFavs = (await qbAction('my-lessons')).favourites; } catch (e) { console.warn('favourites from Quickbase unavailable:', e.message); }
+  try { const [r] = await rpc('web_my_lessons'); MY.fav = new Set(qbFavs || r.favourites); MY.done = new Set(r.completed); MY.seen = new Set(r.seen); }
+  catch (e) { console.warn('my lessons unavailable:', e.message); if (qbFavs) MY.fav = new Set(qbFavs); }
   // v0.53: the month each lesson was last marked done, for the "Done MM/YY" button.
   MY.doneAt = new Map();
   try { (await rpc('web_my_completions')).forEach(r => MY.doneAt.set(r.lesson_id, r.last_at)); } catch (e) { /* function not deployed yet: plain "Done" */ }
@@ -734,8 +740,9 @@ async function restWrite(path, body, method = 'POST') {
 }
 const uid = () => (Auth.me() || {}).id;
 async function toggleFavourite(lessonId) {
-  if (MY.fav.has(lessonId)) { await restWrite(`user_favourites?user_id=eq.${uid()}&lesson_id=eq.${lessonId}`, null, 'DELETE'); MY.fav.delete(lessonId); }
-  else { await restWrite('user_favourites', { user_id: uid(), lesson_id: lessonId }); MY.fav.add(lessonId); }
+  // v0.85: to Quickbase first, as legacy (FavouriteArea); platform6's own row is a mirror.
+  if (MY.fav.has(lessonId)) { await qbAction('favourite', { lesson_id: lessonId, on: false }); MY.fav.delete(lessonId); restWrite(`user_favourites?user_id=eq.${uid()}&lesson_id=eq.${lessonId}`, null, 'DELETE').catch(() => {}); }
+  else { await qbAction('favourite', { lesson_id: lessonId, on: true }); MY.fav.add(lessonId); restWrite('user_favourites?on_conflict=user_id,lesson_id', { user_id: uid(), lesson_id: lessonId }).catch(() => {}); }
   paintStates();
 }
 // Live: "Mark as done" adds a completion each time (history lists them all); the
@@ -743,15 +750,19 @@ async function toggleFavourite(lessonId) {
 // them (mark-as-incomplete).
 async function toggleDone(lessonId) {
   if (MY.done.has(lessonId)) { await restWrite(`user_lesson_completions?user_id=eq.${uid()}&lesson_id=eq.${lessonId}`, null, 'DELETE'); MY.done.delete(lessonId); }
-  else { await restWrite('user_lesson_completions', { user_id: uid(), lesson_id: lessonId }); MY.done.add(lessonId); if (MY.doneAt) MY.doneAt.set(lessonId, new Date().toISOString()); }
+  else { await qbAction('done', { lesson_id: lessonId });   // v0.85: the Quickbase row legacy writes
+    await restWrite('user_lesson_completions', { user_id: uid(), lesson_id: lessonId }); MY.done.add(lessonId); if (MY.doneAt) MY.doneAt.set(lessonId, new Date().toISOString()); }
   paintStates();
 }
 async function logView(lessonId) {
   let c = null; try { c = localStorage.getItem('imoves.loginCookie'); } catch (e) {}
+  qbAction('view', { lesson_id: lessonId, cookie: c || '' }).catch(() => {});   // v0.85: the Quickbase Lesson Views row, as legacy
   try { await restWrite('user_lesson_views', { user_id: uid(), lesson_id: lessonId, login_cookie: c }); MY.seen.add(lessonId); } catch (e) { /* best effort */ }
 }
-async function logSearch(term, results) { try { await restWrite('user_searches', { user_id: uid(), term, results }); } catch (e) {} }
-async function saveAssessment(lessonId, data) { await restWrite('user_assessments', { user_id: uid(), lesson_id: lessonId, ...data }); }
+async function logSearch(term, results) { qbAction('search', { term }).catch(() => {});   // v0.85: the Quickbase Searches row, as legacy
+  try { await restWrite('user_searches', { user_id: uid(), term, results }); } catch (e) {} }
+async function saveAssessment(lessonId, data) { await qbAction('assessment', { lesson_id: lessonId, ...data });   // v0.85: to Quickbase, as legacy
+  restWrite('user_assessments', { user_id: uid(), lesson_id: lessonId, ...data }).catch(() => {}); }
 // Repaint every favourite / done control on the page from MY (live swaps d-none between variants).
 function paintStates() {
   document.querySelectorAll('[data-fav-for]').forEach(el => {
@@ -1407,7 +1418,7 @@ async function pageLesson(id, scId, partId = null) {
 // Thumb-o-meter (lessons/show.blade.php #assessmentModal) and the readings list
 async function renderReadings(lessonId) {
   const box = document.getElementById('readings'); if (!box) return;
-  const rows = (await rpc('web_lesson_history', { p_lesson_id: lessonId })).filter(r => r.kind === 'assessment');
+  const rows = (await qbAction('lesson-history', { lesson_id: lessonId })).rows.filter(r => r.kind === 'assessment');   // v0.85: from Quickbase
   if (!rows.length) { box.innerHTML = ''; return; }
   const block = (label, list) => list.length ? `<div>${label}</div><div class="row mb-3">` + list.slice(0, 5).map(r => `<div class="col-8 fw-light">${fmtDate(r.at)}</div><div class="col-4 fw-light">${Math.round(r.score * 100)}%</div>`).join('') + `</div>` : '';
   box.innerHTML = `<div class="mb-3">Your thumb-o-meter readings</div>` + block('Before the activity', rows.filter(r => r.before_or_after === 'B')) + block('After the activity', rows.filter(r => r.before_or_after === 'A'));
@@ -1450,7 +1461,7 @@ function openThumb(l) {
 // Lesson history (lesson/history.blade.php)
 async function pageLessonHistory(id) {
   app.innerHTML = '<div class="loading">Loading history…</div>';
-  const [[l], rows] = await Promise.all([rest(`${T('lessons')}?id=eq.${id}&select=id,name,heading_2`), rpc('web_lesson_history', { p_lesson_id: id })]);
+  const [[l], rows] = await Promise.all([rest(`${T('lessons')}?id=eq.${id}&select=id,name,heading_2`), qbAction('lesson-history', { lesson_id: id }).then(x => x.rows)]);
   if (!l) { app.innerHTML = '<div class="notice">Lesson not found.</div>'; return; }
   setBg(null);
   const table = (title, list) => `<div class="heading-2">${title}</div><table class="viewed-table table table-borderless text-1 text-primary"><thead><tr><th class="pl-0">Date</th><th class="pl-0">Time</th></tr></thead><tbody>${list.map(r => `<tr><td class="pl-0">${fmtDate(r.at)}</td><td class="pl-0">${fmtTime(r.at)}</td></tr>`).join('')}</tbody></table>`;
