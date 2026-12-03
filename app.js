@@ -826,7 +826,7 @@ async function pageProfile() {
 }
 
 // School management (school-management/index.blade.php + partials, resources/js/school-management.js).
-// Admins only; the lists come from the accounts copy through web_school_management().
+// Admins only. v0.82: the lists are read from Quickbase and the actions written to it (web-qb).
 const QMARK = '<svg viewBox="0 0 34.02 34.02" xmlns="http://www.w3.org/2000/svg"><path d="M21.28,11.57c0.4,0.6,0.59,1.26,0.59,1.97c0,0.56-0.11,1.05-0.34,1.47c-0.23,0.42-0.5,0.78-0.81,1.09c-0.31,0.31-0.87,0.82-1.68,1.54c-0.22,0.2-0.4,0.38-0.54,0.54c-0.13,0.15-0.24,0.3-0.3,0.42c-0.06,0.13-0.12,0.26-0.15,0.38c-0.04,0.13-0.09,0.35-0.16,0.67c-0.12,0.68-0.51,1.02-1.17,1.02c-0.34,0-0.63-0.11-0.86-0.33c-0.23-0.22-0.35-0.56-0.35-1c0-0.55,0.09-1.03,0.26-1.43c0.17-0.4,0.4-0.76,0.68-1.06c0.28-0.31,0.66-0.67,1.14-1.09c0.42-0.37,0.72-0.65,0.91-0.83c0.19-0.19,0.35-0.4,0.47-0.63c0.13-0.23,0.19-0.48,0.19-0.75c0-0.53-0.2-0.97-0.59-1.33c-0.39-0.36-0.89-0.54-1.51-0.54c-0.72,0-1.25,0.18-1.6,0.55c-0.34,0.36-0.63,0.9-0.87,1.61c-0.22,0.74-0.65,1.11-1.27,1.11c-0.37,0-0.68-0.13-0.93-0.39s-0.38-0.54-0.38-0.84c0-0.62,0.2-1.26,0.6-1.9c0.4-0.64,0.99-1.17,1.75-1.59c0.77-0.42,1.67-0.63,2.69-0.63c0.95,0,1.79,0.18,2.52,0.53C20.32,10.49,20.89,10.97,21.28,11.57z M16.84,21.58c-0.42,0-0.78,0.14-1.07,0.42c-0.29,0.28-0.43,0.63-0.43,1.04c0,0.47,0.15,0.83,0.45,1.09c0.3,0.26,0.65,0.39,1.05,0.39c0.39,0,0.73-0.13,1.02-0.39c0.29-0.26,0.44-0.62,0.44-1.08c0-0.41-0.14-0.76-0.42-1.04C17.6,21.72,17.25,21.58,16.84,21.58z M28.04,28.03c-2.95,2.95-6.86,4.57-11.03,4.57c-4.17,0-8.08-1.62-11.02-4.56c-2.95-2.94-4.57-6.86-4.57-11.03S3.04,8.93,5.99,5.98c2.94-2.94,6.86-4.57,11.02-4.57c4.16,0,8.08,1.62,11.02,4.57C34.11,12.06,34.11,21.95,28.04,28.03z M26.16,7.85c-2.44-2.44-5.69-3.79-9.15-3.79c-3.46,0-6.71,1.35-9.15,3.79c-2.45,2.44-3.79,5.7-3.79,9.15s1.35,6.71,3.79,9.15c2.44,2.44,5.69,3.79,9.15,3.79c3.46,0,6.71-1.35,9.16-3.79C31.21,21.11,31.21,12.9,26.16,7.85z"/></svg>';
 const SM_HELP = {
   approved: ['Approved users', '<p>Users listed here have full access to your school subscription. You can remove access for any of these users, by using the \'Remove access\' link.</p><p>Users with admin access can both access this page for your school, and make all the changes you can make. You can grant or remove this access using the \'Make admin\' and \'Remove admin\' links.</p><p>The system will automatically ensure that there is always at least one admin user for your school.</p>'],
@@ -855,7 +855,7 @@ async function pageSchoolManagement() {
   setBg(null);
   if (!(Auth.me() || {}).is_admin) { app.innerHTML = '<div class="notice">Only users with admin rights can view this page.</div>'; return; }
   app.innerHTML = '<div class="loading">Loading school management…</div>';
-  let d; try { d = await rpc('web_school_management'); } catch (e) { app.innerHTML = `<div class="notice">${esc(e.message)}</div>`; return; }
+  let d; try { d = (await qbAction('school-management')).data; } catch (e) { app.innerHTML = `<div class="notice">${esc(e.message)}</div>`; return; }
   const me = d.me;
   const nameCols = (u, name) => `<div class="pe-0 my-2 my-md-0 col-12 col-md-4 text-1"><div class="d-flex align-items-center name ellipsis pe-2">${esc(name)}</div><div class="align-items-center d-flex d-md-none mt-1 mb-2 ellipsis">${esc(u.email || '')}</div></div><div class="align-items-center p-0 d-none d-md-flex mb-2 mb-md-0 col-12 col-md-4 text-1 ellipsis">${esc(u.email || '')}</div>`;
   const card = (u, inner, name) => `<div class="management-card row mt-4" data-user-id="${u.id}" data-name="${esc(u.full_name)}">${nameCols(u, name || u.full_name)}${inner}</div>`;
@@ -894,8 +894,8 @@ async function pageSchoolManagement() {
   };
   app.querySelectorAll('[data-act]').forEach(el => el.addEventListener('click', () => {
     const c = el.closest('.management-card'), act = el.dataset.act, [title, text] = SM_CONFIRM[act];
-    if (act === 'resend-invite') return confirmThen(title, text(c.dataset.userEmail), () => rpc('web_school_invite', { p_email: c.dataset.userEmail, p_resend: true }));
-    confirmThen(title, text(c.dataset.name), () => rpc('web_school_action', { p_user_id: +c.dataset.userId, p_action: act }));
+    if (act === 'resend-invite') return confirmThen(title, text(c.dataset.userEmail), () => qbAction('school-invite', { email: c.dataset.userEmail, resend: true }));
+    confirmThen(title, text(c.dataset.name), () => qbAction('school-action', { user_id: +c.dataset.userId, act }));
   }));
   const inviteBtn = document.getElementById('invite_user_form_submit'), emailEl = document.getElementById('email_address');
   inviteBtn.addEventListener('click', async () => {
@@ -904,7 +904,7 @@ async function pageSchoolManagement() {
     if (!email) { emailEl.insertAdjacentHTML('afterend', '<div class="invalid-feedback d-block">The email address field is required.</div>'); return; }
     inviteBtn.disabled = true;
     try {
-      const msg = await rpc('web_school_invite', { p_email: email, p_resend: false });
+      const msg = (await qbAction('school-invite', { email, resend: false })).message;
       if (msg) { const m = smModal('info_modal', '', esc(msg), '<button type="button" class="btn btn-primary" data-close>Close</button>'); m.querySelector('[data-close]').addEventListener('click', () => pageSchoolManagement()); }
       else pageSchoolManagement();
     } catch (x) { inviteBtn.disabled = false; emailEl.insertAdjacentHTML('afterend', `<div class="invalid-feedback d-block">${esc(x.message)}</div>`); }
@@ -919,7 +919,7 @@ function schoolAddressFields(s) {
 async function pageSchoolDetails() {
   setBg(null);
   if (!(Auth.me() || {}).is_admin) { app.innerHTML = '<div class="notice">Only users with admin rights can view this page.</div>'; return; }
-  const [s] = await rpc('web_school_details');
+  const [s] = (await qbAction('school-details', { which: 'admin' })).rows;
   app.innerHTML = `<div class="form-page container-fluid px-4 pb-5"><div class="row justify-content-center"><div class="col-12 col-sm-10 col-lg-8"><form id="school_form">
     <div class="heading-1 text-primary mb-3">School details</div>${schoolAddressFields(s || {})}
     <div class="notice d-none" id="school-msg" role="status"></div>
@@ -929,7 +929,7 @@ async function pageSchoolDetails() {
     e.preventDefault();
     const f = e.target, msg = document.getElementById('school-msg');
     try {
-      await rpc('web_school_update', { p_name: f.school_name.value, p_address_1: f.address_2.value, p_address_2: f.address_3.value, p_town: f.town.value, p_region: f.county.value, p_postcode: f.post_code.value });
+      await qbAction('school-update', { school_name: f.school_name.value, address_2: f.address_2.value, address_3: f.address_3.value, town: f.town.value, county: f.county.value, post_code: f.post_code.value }); await Auth.refreshNow();
       Object.assign(Auth.me(), { school_name: f.school_name.value.trim() }); renderUserContext(); Auth.renderUser();
       location.hash = '#/school-management';
     } catch (x) { msg.textContent = x.message; msg.classList.remove('d-none'); }
@@ -940,7 +940,7 @@ async function pageSchoolDetails() {
 // resources/js/user_capture_school.js): country, then the UK postcode lookup (exact postcode)
 // or, for other countries, the school address form that creates the school.
 async function pageMySchool() {
-  const [[s], countries] = await Promise.all([rpc('web_school_details'), rpc('web_countries')]);
+  const [[s], countries] = await Promise.all([qbAction('school-details', { which: 'mine' }).then(x => x.rows), rpc('web_countries')]);
   setBg('live/img/sign-up-bg-1.jpeg'); document.body.classList.add('bg-no-margin'); document.body.style.backgroundImage = "linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), url('live/img/sign-up-bg-1.jpeg')";   // layouts/default bgOpaque
   const uk = countries.find(c => c.is_uk) || {}; const curCountry = (s && s.country_id) || uk.id || '';
   const field = (label, id, value, ph) => `<div class="form-row mb-3"><div class="col"><label for="${id}" class="text-1">${label}</label><div class="form-help"></div><input type="text" placeholder="${ph}" class="form-control" id="${id}" name="${id}" value="${esc(value || '')}"></div></div>`;
@@ -970,7 +970,7 @@ async function pageMySchool() {
   country.addEventListener('change', countryChanged);
   const findSchool = async () => {
     const pc = f.querySelector('#post_code_lookup').value.trim(); f.querySelector('.no-post-code-lookup').classList.toggle('d-none', pc !== ''); resetSearch(); if (!pc) return;
-    find.disabled = true; let rows = []; try { rows = await rpc('web_school_search', { p_q: pc }); } catch (e) {}
+    find.disabled = true; let rows = []; try { rows = (await qbAction('school-search', { post_code: pc })).rows; } catch (e) {}
     sel.innerHTML = `<option value="">Select your school</option>` + rows.map(r => `<option value="${r.id}" ${s && r.id === s.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('');
     list.classList.toggle('d-none', !rows.length); save.classList.toggle('d-none', !rows.length); find.disabled = false;
   };
@@ -979,9 +979,9 @@ async function pageMySchool() {
   save.addEventListener('click', async e => {
     e.preventDefault(); save.disabled = true; msg.classList.add('d-none');
     try {
-      if (isUk(country.value)) { if (!sel.value) throw new Error('Please select your school.'); await rpc('web_school_choose', { p_school_id: +sel.value }); }
-      else await rpc('web_school_create', { p_name: f.school_name.value, p_address_1: f.address_2.value, p_address_2: f.address_3.value, p_town: f.town.value, p_region: f.county.value, p_postcode: f.post_code.value, p_country_id: +country.value });
-      const me = await rpc('web_me'); if (me && me[0]) Object.assign(Auth.me(), me[0]);
+      if (isUk(country.value)) { if (!sel.value) throw new Error('Please select your school.'); await qbAction('school-choose', { school_id: +sel.value }); }
+      else await qbAction('school-create', { school_name: f.school_name.value, address_2: f.address_2.value, address_3: f.address_3.value, town: f.town.value, county: f.county.value, post_code: f.post_code.value, country_id: +country.value });
+      await Auth.refreshNow();   // v0.82: the record as Quickbase now holds it
       renderUserContext(); Auth.renderUser(); renderUserMenu();
       location.hash = '#/';
     } catch (x) { msg.textContent = x.message; msg.classList.remove('d-none'); save.disabled = false; }
