@@ -178,7 +178,7 @@ const Auth = (() => {
           </div>
           <div id="login-old" class="hidden">
             <p class="muted light">Having a problem with the new imoves? The previous version is still here while we move everyone across.</p>
-            <a class="btn" id="oldbtn" href="${esc(OLD_PLATFORM_LOGIN)}"><i class="bi-box-arrow-up-right"></i> Sign in to the previous version</a>
+            <a class="btn btn-outline-primary" id="oldbtn" href="${esc(OLD_PLATFORM_LOGIN)}"><i class="bi-box-arrow-up-right"></i> Sign in to the previous version</a>
             <p class="muted light small">You sign in there with the same email address and password.</p>
           </div>
           <div id="login-new">
@@ -189,7 +189,7 @@ const Auth = (() => {
           <input id="le" type="email" autocomplete="email" required>
           <label for="lp">Password</label>
           <input id="lp" type="password" autocomplete="current-password" required>
-          <button class="btn" type="submit" id="loginbtn"><i class="bi-box-arrow-in-right"></i> Sign in</button>
+          <button class="btn btn-primary" type="submit" id="loginbtn"><i class="bi-box-arrow-in-right"></i> Sign in</button>
           <p class="muted light small">Forgotten your password? Password reset comes with Phase 2 of the rebuild - for now, reset it on <a href="https://platform.imoves.com/password/reset" target="_blank" rel="noopener">platform.imoves.com</a> and sign in here with the new one after the next credentials refresh.</p>
           </div>
         </form>
