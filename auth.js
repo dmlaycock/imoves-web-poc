@@ -1,3 +1,5 @@
+// v0.79: sign-in checks Quickbase live (see signIn below); the notes that follow describe the
+// session handling, which is unchanged.
 // Phase 1 auth: Supabase email + password over the GoTrue REST API (no SDK, matching the
 // page's plain-fetch style). Only Quickbase Users credentials work (decision 23 Oct
 // 2026): everyone signs in with their real platform email and password, synced from
@@ -91,14 +93,23 @@ const Auth = (() => {
     return afterAuth(false);
   }
 
+  // v0.79: the password is checked against Quickbase at this moment, every time, by the
+  // web-login function (web-poc/functions/web-login) - not against a copy taken overnight.
+  // The function returns a single-use token, exchanged here for a session as passcodeSignIn does.
   async function signIn(email, password) {
-    const r = await gotrue('token?grant_type=password', { email, password });
-    if (!r.ok) {
-      let msg = 'These details don’t match our records. Check your email address and password and try again.';
-      try { const e = await r.json(); if (r.status !== 400 && e.msg) msg = e.msg; } catch (e) {}
-      throw new Error(msg);
-    }
-    const s = await r.json();
+    const fail = 'We can’t check your details right now. Please try again in a moment.';
+    let r;
+    try {
+      r = await fetch(`${SUPABASE_URL}/functions/v1/web-login`, {
+        method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, login_cookie: loginCookie() }),
+      });
+    } catch (e) { throw new Error(fail); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.token_hash) throw new Error(j.error || fail);
+    const v = await gotrue('verify', { type: j.type || 'magiclink', token_hash: j.token_hash });
+    if (!v.ok) throw new Error(fail);
+    const s = await v.json();
     store({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || Math.floor(Date.now() / 1000) + (s.expires_in || 3600) });
     return afterAuth(true);
   }
