@@ -738,6 +738,11 @@ async function qbAction(action, data) {
   return j;
 }
 async function restWrite(path, body, method = 'POST') {
+  // v0.88: a curriculum change goes to Quickbase (web-qb), not to platform6's own tables.
+  if (path.startsWith('curriculum_')) {
+    const [table, query = ''] = path.split('?'); const q = Object.fromEntries(query.split('&').filter(Boolean).map(kv => { const [k, v] = kv.split('='); return [k, (v || '').replace(/^eq\./, '')]; }));
+    return qbAction('curriculum-write', { table, method, id: q.id ? +q.id : null, group_id: q.group_id ? +q.group_id : null, lesson_id: q.lesson_id ? +q.lesson_id : null, body: body || {} });
+  }
   const prefer = 'return=minimal' + (path.includes('on_conflict=') ? ',resolution=merge-duplicates' : '');
   const r = await restFetch(path, { method, headers: { 'Content-Type': 'application/json', Prefer: prefer }, body: body ? JSON.stringify(body) : undefined });
   if (!r.ok) throw new Error(`${path.split('?')[0]}: ${r.status}`);
@@ -1013,9 +1018,9 @@ async function pageMySchool() {
 // school; everyone at the school sees it, school admins edit it when "Unlocked".
 const CUR = { tabs: [], current: null, edit: false };
 async function loadCurriculum() {
-  const [tabs, groups, gl] = await Promise.all([
-    rest('curriculum_tabs?select=*&order=order,id'), rest('curriculum_groups?select=*&order=order,id'), rest('curriculum_group_lessons?select=*&order=order,id'),
-  ]);
+  // v0.88: the school's curriculum is read from Quickbase, and every change written to it, as on
+  // legacy (web-qb: curriculum, curriculum-write, curriculum-order, curriculum-clone).
+  const { tabs, groups, lessons: gl } = await qbAction('curriculum');
   const byTab = group(groups, 'tab_id'), byGroup = group(gl, 'group_id');
   CUR.tabs = tabs.map(t => ({ ...t, groups: (byTab[t.id] || []).map(g => ({ ...g, lessons: byGroup[g.id] || [] })) }));
   if (!CUR.tabs.some(t => t.id === CUR.current)) CUR.current = CUR.tabs[0] ? CUR.tabs[0].id : null;
@@ -1101,7 +1106,7 @@ function bindCurriculum(admin, lessons) {
   const fail = e => alert('Could not save: ' + e.message);
   const on = (sel, ev, fn) => app.querySelectorAll(sel).forEach(el => el.addEventListener(ev, e => fn(e, el)));
   const tabOf = id => CUR.tabs.find(t => t.id === +id), groupOf = id => CUR.tabs.flatMap(t => t.groups).find(g => g.id === +id);
-  const saveOrder = (table, ids) => Promise.all(ids.map((id, k) => restWrite(`${table}?id=eq.${id}`, { order: k + 1 }, 'PATCH')));
+  const saveOrder = (table, ids) => qbAction('curriculum-order', { table, ids });   // v0.88: one Quickbase call, as legacy
   on('[data-tab]', 'click', (e, a) => { if (e.target.closest('[data-menu], .dropdown-menu, form')) return; e.preventDefault(); CUR.current = +a.dataset.tab; CUR.renameTab = CUR.renameGroup = null; renderCurriculum(admin, lessons); });
   on('[data-edit]', 'click', (e, a) => { e.preventDefault(); CUR.edit = a.dataset.edit === '1'; CUR.newTab = CUR.newGroup = CUR.renameTab = CUR.renameGroup = null; try { localStorage.setItem('curriculumEditMode', CUR.edit); } catch (x) {} renderCurriculum(admin, lessons); });
   on('[data-menu]', 'click', (e, i) => { e.preventDefault(); e.stopPropagation(); const m = i.nextElementSibling; const open = m.classList.contains('show'); app.querySelectorAll('.dropdown-menu.show').forEach(x => x.classList.remove('show')); if (!open) m.classList.add('show'); });
@@ -1118,9 +1123,9 @@ function bindCurriculum(admin, lessons) {
   app.querySelectorAll('[data-tab-rename-form]').forEach(f => { let done = false; const go = () => { if (done) return; done = true; renameDone(f, 'curriculum_tabs', 'tabRenameForm', 'renameTab'); }; f.addEventListener('submit', e => { e.preventDefault(); go(); }); f.querySelector('input').addEventListener('blur', go); });
   app.querySelectorAll('[data-group-rename-form]').forEach(f => { let done = false; const go = () => { if (done) return; done = true; renameDone(f, 'curriculum_groups', 'groupRenameForm', 'renameGroup'); }; f.addEventListener('submit', e => { e.preventDefault(); go(); }); f.querySelector('input').addEventListener('blur', go); });
   // Clone and delete (live confirm texts)
-  on('[data-tab-clone]', 'click', async (e, a) => { e.preventDefault(); try { CUR.current = await rpc('web_curriculum_clone_tab', { p_tab_id: +a.dataset.tabClone }); await refresh(); } catch (x) { fail(x); } });
+  on('[data-tab-clone]', 'click', async (e, a) => { e.preventDefault(); try { CUR.current = (await qbAction('curriculum-clone', { kind: 'tab', id: +a.dataset.tabClone })).id; await refresh(); } catch (x) { fail(x); } });
   on('[data-tab-delete]', 'click', async (e, a) => { e.preventDefault(); if (!confirm('Are you sure you want to delete this Tab?')) return; try { await restWrite(`curriculum_tabs?id=eq.${a.dataset.tabDelete}`, null, 'DELETE'); CUR.current = null; await refresh(); } catch (x) { fail(x); } });
-  on('[data-group-clone]', 'click', async (e, a) => { e.preventDefault(); try { await rpc('web_curriculum_clone_group', { p_group_id: +a.dataset.groupClone }); await refresh(); } catch (x) { fail(x); } });
+  on('[data-group-clone]', 'click', async (e, a) => { e.preventDefault(); try { await qbAction('curriculum-clone', { kind: 'group', id: +a.dataset.groupClone }); await refresh(); } catch (x) { fail(x); } });
   on('[data-group-delete]', 'click', async (e, a) => { e.preventDefault(); if (!confirm('Are you sure you want to delete this group?')) return; try { await restWrite(`curriculum_groups?id=eq.${a.dataset.groupDelete}`, null, 'DELETE'); await refresh(); } catch (x) { fail(x); } });
   on('[data-del-gl]', 'click', async (e, b) => { e.preventDefault(); if (!confirm('Are you sure you want to delete this lesson from the group?')) return; try { await restWrite(`curriculum_group_lessons?id=eq.${b.dataset.delGl}`, null, 'DELETE'); await refresh(); } catch (x) { fail(x); } });
   on('[data-copy]', 'click', (e, b) => { e.preventDefault(); openGroupSelect(+b.dataset.copy, refresh); });
