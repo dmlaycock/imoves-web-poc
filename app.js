@@ -445,7 +445,10 @@ async function route() {
     // v0.84: temporary, as School Management (v0.83) - My School is used on the legacy platform for now.
     if (p[0] === 'my-school') { location.replace(OLD_PLATFORM_HOME + 'profile-school'); return; }
     // if (p[0] === 'my-school') return pageMySchool();
-    if (p[0] === 'upgrade') { app.innerHTML = '<div class="notice">The upgrade options page arrives with Phase 2 of the rebuild.</div>'; return; }
+    // v0.86 (David, 3 Dec): Upgrade opens the legacy platform's subscription options page (its own
+    // Upgrade button goes to /subscription) until the purchase pages are rebuilt. Every Upgrade link
+    // on the site comes through this route.
+    if (p[0] === 'upgrade') { location.replace(OLD_PLATFORM_HOME + 'subscription'); return; }
     app.innerHTML = `<div class="notice">Page not found.</div>`;
   } catch (e) { app.innerHTML = `<div class="notice">Something went wrong: ${esc(e.message)}</div>`; }
   finally { if (BT.pendingOpen && location.hash === hash0) { const s0 = BT.pendingOpen; BT.pendingOpen = null; openBrowseTree(Object.keys(s0).length ? s0 : null); } }   // v0.61: #/browse opens the panel over the page
@@ -1231,7 +1234,7 @@ function pageSubcategory(subjectId, id) {
     const host = sc.url_redirect.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
     const isFile = /\.(pdf|jpg|jpeg|png)(\?|$)/i.test(sc.url_redirect);
     html += /platform\.imoves\.com\/subscribe/.test(sc.url_redirect)
-      ? `<div class="notice">This section opens the subscription options page, which arrives with Phase 2.</div>`
+      ? `<div class="notice"><a href="#/upgrade">See the subscription options</a></div>`
       : `<div class="card mb-5 scheme-card bg-ultra-light-purple border-0 shadow"><div class="row"><div class="col"><div class="card-header bg-primary bg-gradient-primary"><div class="col d-flex justify-content-between align-items-center px-0"><h5 class="text-truncate text-white mr-1 mb-0">${esc(sc.name)}</h5></div></div></div></div><div class="row g-0"><div class="col px-3 pt-4 pb-3">${para(sc.description)}<p><a class="btn btn-primary" href="${esc(sc.url_redirect)}" target="_blank" rel="noopener"><i class="${isFile ? 'bi-file-earmark-arrow-down' : 'bi-box-arrow-up-right'} me-2"></i>${isFile ? 'Open the file' : 'Open ' + esc(host)}</a></p></div></div></div>`;
     app.innerHTML = html + `</div></div></div></div>`; reveal(); return;
   }
