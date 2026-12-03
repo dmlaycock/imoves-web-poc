@@ -101,6 +101,7 @@ const Auth = (() => {
     catch (e) { return true; }   // a network blip never signs anyone out
   }
   async function watch() {
+    checkVersion();
     if (!session) return;
     if (!(await sessionStillOk())) return signOut('elsewhere');
     const st = await refreshMe(false);
@@ -111,7 +112,26 @@ const Auth = (() => {
     }
   }
 
+  // v0.89: a browser can keep running the previous release for some minutes after a new one is
+  // published (it happened on 3 Dec: a save went through the old code). At start-up and at each
+  // 5-minute check the page reads version.txt, never from cache; if it names another version the
+  // page reloads itself, once per version, when no form is being filled in.
+  async function checkVersion() {
+    try {
+      const r = await fetch(`version.txt?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const live = (await r.text()).trim();
+      if (!/^\d+(\.\d+)+$/.test(live) || live === SITE_VERSION) return;
+      let tried = null; try { tried = sessionStorage.getItem('imoves.reloadedFor'); } catch (e) {}
+      if (tried === live) return;
+      const el = document.activeElement;
+      if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && session) return;   // mid-typing: next check
+      try { sessionStorage.setItem('imoves.reloadedFor', live); } catch (e) { return; }
+      location.reload();
+    } catch (e) { /* offline: next check */ }
+  }
   async function init() {
+    checkVersion();
     const m = location.hash.match(/^#\/login\/(\d+)\/([^/?#]+)/);
     if (m) {
       // Take the passcode out of the address bar and history straight away.
