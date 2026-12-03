@@ -448,7 +448,8 @@ async function route() {
     // v0.86 (David, 3 Dec): Upgrade opens the legacy platform's subscription options page (its own
     // Upgrade button goes to /subscription) until the purchase pages are rebuilt. Every Upgrade link
     // on the site comes through this route.
-    if (p[0] === 'upgrade') { location.replace(OLD_PLATFORM_HOME + 'subscription'); return; }
+    // v0.87 (David, 3 Dec): the legacy page needs a legacy sign-in, so Upgrade opens the public pricing page.
+    if (p[0] === 'upgrade') { location.replace(UPGRADE_URL); return; }
     app.innerHTML = `<div class="notice">Page not found.</div>`;
   } catch (e) { app.innerHTML = `<div class="notice">Something went wrong: ${esc(e.message)}</div>`; }
   finally { if (BT.pendingOpen && location.hash === hash0) { const s0 = BT.pendingOpen; BT.pendingOpen = null; openBrowseTree(Object.keys(s0).length ? s0 : null); } }   // v0.61: #/browse opens the panel over the page

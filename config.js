@@ -15,3 +15,4 @@ const PICTURES_BASE = 'https://media.imoves.com';
 const OLD_PLATFORM_LOGIN = 'https://platform.imoves.com/login';
 const OLD_PLATFORM_RESET = 'https://platform.imoves.com/password/reset';   // v0.78: the sign-in card's "Forgot password?" link, as on the legacy sign-in page
 const OLD_PLATFORM_HOME = 'https://platform.imoves.com/';   // v0.74: the header's "Switch to previous version" link
+const UPGRADE_URL = 'https://imoves.com/pricing/';   // v0.87: where every Upgrade button and link goes until the purchase pages are rebuilt
