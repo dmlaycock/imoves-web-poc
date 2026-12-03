@@ -172,6 +172,16 @@ const Auth = (() => {
         <form class="login-card" id="loginform" novalidate>
           <img src="https://imovesnew.s3.eu-west-1.amazonaws.com/platformlogo/logo" alt="imoves" class="login-logo">
           <h1>Sign in</h1>
+          <div class="version-toggle" role="radiogroup" aria-label="Which version of imoves to sign in to">
+            <button type="button" role="radio" aria-checked="true" data-version="new">New imoves</button>
+            <button type="button" role="radio" aria-checked="false" data-version="old">Previous version</button>
+          </div>
+          <div id="login-old" class="hidden">
+            <p class="muted light">Having a problem with the new imoves? The previous version is still here while we move everyone across.</p>
+            <a class="btn" id="oldbtn" href="${esc(OLD_PLATFORM_LOGIN)}"><i class="bi-box-arrow-up-right"></i> Sign in to the previous version</a>
+            <p class="muted light small">You sign in there with the same email address and password.</p>
+          </div>
+          <div id="login-new">
           <p class="muted light">Use your imoves email address and password.</p>
           ${message ? `<div class="notice" role="status">${esc(message)}</div>` : ''}
           <div class="notice hidden" id="loginerror" role="alert"></div>
@@ -181,6 +191,7 @@ const Auth = (() => {
           <input id="lp" type="password" autocomplete="current-password" required>
           <button class="btn" type="submit" id="loginbtn"><i class="bi-box-arrow-in-right"></i> Sign in</button>
           <p class="muted light small">Forgotten your password? Password reset comes with Phase 2 of the rebuild - for now, reset it on <a href="https://platform.imoves.com/password/reset" target="_blank" rel="noopener">platform.imoves.com</a> and sign in here with the new one after the next credentials refresh.</p>
+          </div>
         </form>
       </div>`;
     document.getElementById('loginform').addEventListener('submit', async e => {
@@ -194,6 +205,20 @@ const Auth = (() => {
         err.textContent = ex.message; err.classList.remove('hidden');
         btn.disabled = false; btn.innerHTML = '<i class="bi-box-arrow-in-right"></i> Sign in';
       }
+    });
+    // v0.73: new imoves by default; a teacher who has hit a problem can switch to the previous
+    // version, which opens its own sign-in page (OLD_PLATFORM_LOGIN in config.js). The choice is
+    // not remembered: every visit starts on the new version.
+    const toggles = [...document.querySelectorAll('.version-toggle button')];
+    const pick = v => {
+      toggles.forEach(b => b.setAttribute('aria-checked', String(b.dataset.version === v)));
+      document.getElementById('login-new').classList.toggle('hidden', v !== 'new');
+      document.getElementById('login-old').classList.toggle('hidden', v !== 'old');
+      (v === 'new' ? document.getElementById('le') : document.getElementById('oldbtn')).focus();
+    };
+    toggles.forEach(b => b.addEventListener('click', () => pick(b.dataset.version)));
+    document.querySelector('.version-toggle').addEventListener('keydown', e => {
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const v = e.key === 'ArrowLeft' ? 'new' : 'old'; pick(v); toggles.find(b => b.dataset.version === v).focus(); }
     });
     document.getElementById('le').focus();
   }

@@ -10,3 +10,6 @@ const STREAM_DOMAIN = 'customer-q4gm0gw925cd2f03.cloudflarestream.com';
 // Where the R2 copies of pictures and backgrounds are served from (pic() in app.js); '' goes back to the
 // old store. v0.72: the bucket's custom domain (issues log WF-004), in place of its r2.dev address.
 const PICTURES_BASE = 'https://media.imoves.com';
+// v0.73: the sign-in page of the previous platform, offered on the sign-in screen for anyone who has a
+// problem with the new one. Remove the toggle (showLogin in auth.js) when the old platform is switched off.
+const OLD_PLATFORM_LOGIN = 'https://platform.imoves.com/login';

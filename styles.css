@@ -80,6 +80,15 @@ body.signed-out nav a.nbtn, body.signed-out #classage { display: none; }
 .login-card .btn:disabled { opacity: .6; }
 .login-card .notice { margin: .4rem 0 .2rem; }
 .login-card .small { font-size: .85rem; margin: 1rem 0 0; text-align: center; }
+/* v0.73: new / previous version switch on the sign-in card */
+.version-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin: .7rem 0 .9rem; padding: 4px; background: var(--light-purple); border-radius: 999px; }
+.version-toggle button { font: inherit; font-weight: 600; font-size: .95rem; padding: .5rem .6rem; min-height: 42px; border: 0; border-radius: 999px; background: transparent; color: var(--purple); cursor: pointer; transition: background .18s var(--ease), color .18s var(--ease), box-shadow .18s var(--ease); }
+.version-toggle button[aria-checked="true"] { background: var(--purple); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.version-toggle button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+#login-new, #login-old { display: flex; flex-direction: column; }
+#login-new.hidden, #login-old.hidden { display: none; }
+#login-new > p, #login-old > p { text-align: center; }
+#login-old .btn { text-decoration: none; }
 
 /* per-user context strip, locked lessons, sticky banner (Phase 1 increment 2) */
 .userctx { display: inline-flex; flex-direction: column; line-height: 1.25; margin-right: .5rem; max-width: 30%; }
