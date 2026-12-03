@@ -64,10 +64,10 @@ jobs:
           T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
           api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
-          if curl -s -H "Authorization: Bearer $T" "$api/$PROJECT" | grep -q '"success":true'; then echo "project exists"; exit 0; fi
+          if curl -s -H "Authorization: Bearer $T" "$api/$PROJECT" | grep -Eq '"success": *true'; then echo "project exists"; exit 0; fi
           out=$(curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "$api" --data "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}")
           echo "$out" | head -c 600; echo
-          echo "$out" | grep -q '"success":true'
+          echo "$out" | grep -Eq '"success": *true'
 
       - name: Deploy
         if: steps.token.outputs.set == 'yes'
