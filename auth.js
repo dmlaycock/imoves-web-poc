@@ -172,13 +172,19 @@ const Auth = (() => {
         <form class="login-card" id="loginform" novalidate>
           <img src="https://imovesnew.s3.eu-west-1.amazonaws.com/platformlogo/logo" alt="imoves" class="login-logo">
           <h1>Sign in</h1>
-          <div class="version-toggle" role="radiogroup" aria-label="Which version of imoves to sign in to">
-            <button type="button" role="radio" aria-checked="true" data-version="new">New imoves</button>
-            <button type="button" role="radio" aria-checked="false" data-version="old">Previous version</button>
+          <div class="version-row">
+            <div class="version-toggle" role="radiogroup" aria-label="Which version of imoves to sign in to">
+              <button type="button" role="radio" aria-checked="true" data-version="new">New (Beta)</button>
+              <button type="button" role="radio" aria-checked="false" data-version="old">Legacy version</button>
+            </div>
+            <span class="version-info">
+              <button type="button" id="versioninfo" aria-label="About the new version" aria-expanded="false" aria-describedby="versiontip"><i class="bi-info-circle"></i></button>
+              <span role="tooltip" id="versiontip">The new version includes a range of performance improvements to give you a quicker, smoother imoves.</span>
+            </span>
           </div>
           <div id="login-old" class="hidden">
-            <p class="muted light">Having a problem with the new imoves? The previous version is still here while we move everyone across.</p>
-            <a class="btn btn-outline-primary" id="oldbtn" href="${esc(OLD_PLATFORM_LOGIN)}"><i class="bi-box-arrow-up-right"></i> Sign in to the previous version</a>
+            <p class="muted light">Having a problem with the new version? The legacy version is still here while we move everyone across.</p>
+            <a class="btn btn-outline-primary" id="oldbtn" href="${esc(OLD_PLATFORM_LOGIN)}"><i class="bi-box-arrow-up-right"></i> Sign in to the legacy version</a>
             <p class="muted light small">You sign in there with the same email address and password.</p>
           </div>
           <div id="login-new">
@@ -206,8 +212,8 @@ const Auth = (() => {
         btn.disabled = false; btn.innerHTML = '<i class="bi-box-arrow-in-right"></i> Sign in';
       }
     });
-    // v0.73: new imoves by default; a teacher who has hit a problem can switch to the previous
-    // version, which opens its own sign-in page (OLD_PLATFORM_LOGIN in config.js). The choice is
+    // v0.73: the new version by default; a teacher who has hit a problem can switch to the legacy
+    // version (named "Legacy version" and "New (Beta)" from v0.76), which opens its own sign-in page (OLD_PLATFORM_LOGIN in config.js). The choice is
     // not remembered: every visit starts on the new version.
     const toggles = [...document.querySelectorAll('.version-toggle button')];
     const pick = v => {
@@ -217,6 +223,13 @@ const Auth = (() => {
       (v === 'new' ? document.getElementById('le') : document.getElementById('oldbtn')).focus();
     };
     toggles.forEach(b => b.addEventListener('click', () => pick(b.dataset.version)));
+    // v0.76: the (i) beside the switch. Hover and keyboard focus show the tip through CSS; a tap or click
+    // pins it open, and a tap elsewhere or Esc closes it.
+    const info = document.getElementById('versioninfo');
+    const tip = open => info.setAttribute('aria-expanded', String(open));
+    info.addEventListener('click', e => { e.stopPropagation(); tip(info.getAttribute('aria-expanded') !== 'true'); });
+    document.getElementById('loginform').addEventListener('click', () => tip(false));
+    document.getElementById('loginform').addEventListener('keydown', e => { if (e.key === 'Escape') tip(false); });
     document.querySelector('.version-toggle').addEventListener('keydown', e => {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const v = e.key === 'ArrowLeft' ? 'new' : 'old'; pick(v); toggles.find(b => b.dataset.version === v).focus(); }
     });

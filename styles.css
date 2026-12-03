@@ -85,6 +85,16 @@ body.signed-out nav a.nbtn, body.signed-out #classage { display: none; }
 .version-toggle button { font: inherit; font-weight: 600; font-size: .95rem; padding: .5rem .6rem; min-height: 42px; border: 0; border-radius: 999px; background: transparent; color: var(--purple); cursor: pointer; transition: background .18s var(--ease), color .18s var(--ease), box-shadow .18s var(--ease); }
 .version-toggle button[aria-checked="true"] { background: var(--purple); color: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
 .version-toggle button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+/* v0.76: the (i) and its tip beside the switch */
+.version-row { display: flex; align-items: center; gap: .45rem; }
+.version-row .version-toggle { flex: 1; }
+.version-info { position: relative; display: inline-flex; }
+.version-info button { font: inherit; font-size: 1.15rem; line-height: 1; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: var(--purple); cursor: pointer; transition: background .18s var(--ease); }
+.version-info button:hover, .version-info button[aria-expanded="true"] { background: var(--ultra-purple); }
+.version-info button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.version-info [role="tooltip"] { position: absolute; right: -6px; top: calc(100% + 8px); width: min(260px, 72vw); background: #2b2130; color: #fff; font-size: .85rem; font-weight: 400; line-height: 1.35; text-align: left; padding: .6rem .75rem; border-radius: var(--radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 30; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .16s var(--ease), transform .16s var(--ease), visibility .16s; pointer-events: none; }
+.version-info [role="tooltip"]::before { content: ''; position: absolute; right: 16px; bottom: 100%; border: 7px solid transparent; border-bottom-color: #2b2130; }
+.version-info button:hover + [role="tooltip"], .version-info button:focus-visible + [role="tooltip"], .version-info button[aria-expanded="true"] + [role="tooltip"] { opacity: 1; visibility: visible; transform: none; }
 #login-new, #login-old { display: flex; flex-direction: column; }
 #login-new.hidden, #login-old.hidden { display: none; }
 #login-new > p, #login-old > p { text-align: center; }
