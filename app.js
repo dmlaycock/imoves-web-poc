@@ -1558,7 +1558,11 @@ function docFile(p) {
 // fallback: a part not yet copied uses its original file).
 function partFile(p) {
   const f = p.asset_id ? null : Array.isArray(p.lesson_files) ? p.lesson_files[0] : p.lesson_files;
-  return { url: (f && f.url) || p.s3_url || '', type: (f && f.content_type) || '' };
+  // v0.70: only a real audio type is passed on; the old store labels most MP3s "audio/mp3" and a few
+  // files "none", so anything else is worked out from the file name.
+  const url = (f && f.url) || p.s3_url || '', ct = ((f && f.content_type) || '').toLowerCase();
+  const type = ct === 'audio/mp3' ? 'audio/mpeg' : /^audio\/[a-z0-9.+-]+$/.test(ct) ? ct : /\.wav(\?|$)/i.test(url) ? 'audio/wav' : 'audio/mpeg';
+  return { url, type };
 }
 function docIcon(d) { return { PDF: 'bi-file-earmark-pdf-fill', DOC: 'bi-file-earmark-word-fill', DOCX: 'bi-file-earmark-word-fill', PPT: 'bi-file-earmark-slides-fill', PPTX: 'bi-file-earmark-slides-fill', XLS: 'bi-file-earmark-spreadsheet-fill', XLSX: 'bi-file-earmark-spreadsheet-fill', JPG: 'bi-file-earmark-image-fill', JPEG: 'bi-file-earmark-image-fill', PNG: 'bi-file-earmark-image-fill', MP3: 'bi-file-earmark-music-fill', ZIP: 'bi-file-earmark-zip-fill' }[d.type] || 'bi-file-earmark-arrow-down-fill'; }
 function docButton(d) {
@@ -1594,7 +1598,7 @@ function renderParts(l, allParts, openFirst, openPart = null) {
     let card = '';
     switch (p.media_type) {
       case 'Video': card = `<div class="media d-block d-md-flex align-items-center"><div class="img-thumbnail shadow-sm img-fluid ${info ? 'w-50' : 'w-100'} align-self-start ms-1 me-3 mb-3 mb-md-0">${p.wistia_id ? wistia(p.wistia_id, p.stream_uid) : '<div class="notice">No video id on this part.</div>'}</div><div class="media-body px-1 ${info ? '' : 'd-none'}">${infoHtml}</div></div>`; break;
-      case 'Audio': card = `<div class="media d-block align-items-center"><div class="img-thumbnail shadow-sm img-fluid w-100 px-2 ${info ? 'mb-4' : ''}"><audio controls controlsList="nodownload" style="width:100%;" class="mt-2" preload="none"><source src="${esc(partFile(p).url)}" type="${esc(partFile(p).type || (/\.wav(\?|$)/i.test(p.s3_url || '') ? 'audio/wav' : 'audio/mpeg'))}"></audio></div>${info ? `<div class="media-body w-100 px-1">${infoHtml}</div>` : ''}</div>`; break;
+      case 'Audio': card = `<div class="media d-block align-items-center"><div class="img-thumbnail shadow-sm img-fluid w-100 px-2 ${info ? 'mb-4' : ''}"><audio controls controlsList="nodownload" style="width:100%;" class="mt-2" preload="none"><source src="${esc(partFile(p).url)}" type="${esc(partFile(p).type)}"></audio></div>${info ? `<div class="media-body w-100 px-1">${infoHtml}</div>` : ''}</div>`; break;
       case 'Download': card = `<div class="media d-block align-items-center"><div class="border border-primary bg-light-purple rounded p-2 ${info ? 'mb-4' : ''}"><a href="${esc(p.s3_url)}" download class="btn btn-primary" target="_blank" rel="noopener"><i class="bi-cloud-download me-2"></i>${esc(p.download_button || 'Download File')}</a><span class="ms-3 text-primary">${esc(p.download_info || 'Save and open this file to complete this part of the lesson.')}</span></div>${info ? `<div class="media-body w-100 px-1">${infoHtml}</div>` : ''}</div>`; break;
       case 'Slides': {
         const deck = p.slides_base_url ? { google_slide_id: 'a' + p.asset_id, slide_count: p.file_pages, width: p.slide_width, height: p.slide_height, base_url: p.slides_base_url } : D.slides && D.slides.get(p.google_slide_id);
