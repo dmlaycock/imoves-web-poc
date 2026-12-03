@@ -61,8 +61,13 @@ jobs:
       - name: Create the Pages project if it does not exist
         if: steps.token.outputs.set == 'yes'
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4 pages project create "$PROJECT" --production-branch main || echo "project already exists"
+          T: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/pages/projects"
+          if curl -s -H "Authorization: Bearer $T" "$api/$PROJECT" | grep -q '"success":true'; then echo "project exists"; exit 0; fi
+          out=$(curl -s -X POST -H "Authorization: Bearer $T" -H "Content-Type: application/json" "$api" --data "{\"name\":\"$PROJECT\",\"production_branch\":\"main\"}")
+          echo "$out" | head -c 600; echo
+          echo "$out" | grep -q '"success":true'
 
       - name: Deploy
         if: steps.token.outputs.set == 'yes'
