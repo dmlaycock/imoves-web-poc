@@ -179,6 +179,7 @@ const Auth = (() => {
           <input id="le" type="email" autocomplete="email" required>
           <label for="lp">Password</label>
           <input id="lp" type="password" autocomplete="current-password" required>
+          <div class="text-1 text-end me-2 forgot"><a href="${esc(OLD_PLATFORM_RESET)}" tabindex="-1">Forgot password?</a></div>
           <div class="version-switch">
             <span class="vs-label" id="vs-new">New (Beta)</span>
             <button type="button" role="switch" aria-checked="false" id="versionswitch" aria-label="Use the legacy version instead of the new version"><span></span></button>
@@ -190,9 +191,10 @@ const Auth = (() => {
           </div>
           <p class="muted light small hidden" id="legacynote">The legacy version has its own sign-in page. Use the same email address and password there.</p>
           <button class="btn btn-primary" type="submit" id="loginbtn"><i class="bi-box-arrow-in-right"></i> Sign in</button>
-          <p class="muted light small">Forgotten your password? <a href="https://platform.imoves.com/password/reset" target="_blank" rel="noopener">Reset it on the legacy site</a>. Your new password works here from the next morning.</p>
         </form>
       </div>`;
+    // v0.78: "Forgot password?" is the legacy sign-in page's own link, in the same place and style, with no
+    // other text; the version switch is left-aligned.
     // v0.77: the version switch is a small, quiet control under the password (the new version is the one
     // we want used). Off = new (Beta), the default on every visit. On = legacy: the fields are set aside
     // and the button opens the legacy platform's own sign-in page (OLD_PLATFORM_LOGIN in config.js),

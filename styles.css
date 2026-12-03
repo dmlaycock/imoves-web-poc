@@ -81,7 +81,8 @@ body.signed-out nav a.nbtn, body.signed-out #classage { display: none; }
 .login-card .notice { margin: .4rem 0 .2rem; }
 .login-card .small { font-size: .85rem; margin: 1rem 0 0; text-align: center; }
 /* v0.77: the version switch - a small, quiet control under the password (it replaced the large v0.73 switch) */
-.version-switch { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; margin: .7rem 0 0; font-size: .8rem; color: #8a7d90; }
+.login-card .forgot { margin-top: .3rem; }
+.version-switch { display: flex; align-items: center; justify-content: flex-start; gap: .4rem; margin: .7rem 0 0; font-size: .8rem; color: #8a7d90; }
 .version-switch .vs-label { cursor: pointer; user-select: none; }
 .version-switch #vs-new { color: var(--purple); font-weight: 600; }
 .login-card.legacy .version-switch #vs-new { color: #8a7d90; font-weight: 400; }
@@ -97,8 +98,8 @@ body.signed-out nav a.nbtn, body.signed-out #classage { display: none; }
 .version-info button { font: inherit; font-size: .95rem; line-height: 1; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: transparent; color: #8a7d90; cursor: pointer; transition: background .18s var(--ease); }
 .version-info button:hover, .version-info button[aria-expanded="true"] { background: var(--ultra-purple); color: var(--purple); }
 .version-info button:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
-.version-info [role="tooltip"] { position: absolute; right: -6px; top: calc(100% + 8px); width: min(260px, 72vw); background: #2b2130; color: #fff; font-size: .85rem; font-weight: 400; line-height: 1.35; text-align: left; padding: .6rem .75rem; border-radius: var(--radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 30; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .16s var(--ease), transform .16s var(--ease), visibility .16s; pointer-events: none; }
-.version-info [role="tooltip"]::before { content: ''; position: absolute; right: 11px; bottom: 100%; border: 7px solid transparent; border-bottom-color: #2b2130; }
+.version-info [role="tooltip"] { position: absolute; left: -110px; top: calc(100% + 8px); width: min(260px, 72vw); background: #2b2130; color: #fff; font-size: .85rem; font-weight: 400; line-height: 1.35; text-align: left; padding: .6rem .75rem; border-radius: var(--radius-sm); box-shadow: 0 4px 14px rgba(0,0,0,.25); z-index: 30; opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .16s var(--ease), transform .16s var(--ease), visibility .16s; pointer-events: none; }
+.version-info [role="tooltip"]::before { content: ''; position: absolute; left: 115px; bottom: 100%; border: 7px solid transparent; border-bottom-color: #2b2130; }
 .version-info button:hover + [role="tooltip"], .version-info button:focus-visible + [role="tooltip"], .version-info button[aria-expanded="true"] + [role="tooltip"] { opacity: 1; visibility: visible; transform: none; }
 
 /* per-user context strip, locked lessons, sticky banner (Phase 1 increment 2) */
